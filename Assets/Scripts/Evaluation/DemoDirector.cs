@@ -143,7 +143,32 @@ public class DemoDirector : MonoBehaviour
         titleText.text = $"<color=#E8B86A>DEMO {index + 1}/{steps.Count}</color>   {s.title}";
         hintText.text = s.hint;
         fixButton.interactable = s.fix != null;
-        if (VRModeManager.Active) VRModeManager.Instance.RecenterModel();
+        FocusHeadset();
+    }
+
+    /// <summary>Headset: aim the fixed views at the house (scenarios differ in size and place).</summary>
+    void FocusHeadset()
+    {
+        if (!VRModeManager.Active) return;
+        if (HouseBounds(out var b)) VRModeManager.Instance.FocusModel(b.center);
+        else VRModeManager.Instance.RecenterModel();
+    }
+
+    bool HouseBounds(out Bounds b)
+    {
+        bool any = false; b = default;
+        foreach (var r in grid.GetComponentsInChildren<Renderer>())
+        {
+            if (!r.enabled || r.transform.parent == null || r.transform.parent.name != "Floors") continue;
+            if (!any) { b = r.bounds; any = true; } else b.Encapsulate(r.bounds);
+        }
+        return any;
+    }
+
+    /// <summary>A line on the demo bar (e.g. the headset view that was just picked).</summary>
+    public static void Say(string line)
+    {
+        if (instance != null && instance.hintText != null) instance.hintText.text = line;
     }
 
     void Fix()

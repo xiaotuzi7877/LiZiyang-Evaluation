@@ -7,6 +7,7 @@ using UnityEngine.InputSystem;
 using UnityEngine.InputSystem.UI;
 using UnityEngine.XR.Interaction.Toolkit.Interactors;
 using UnityEngine.XR.Interaction.Toolkit.Interactors.Casters;
+using UnityEngine.XR.Interaction.Toolkit.Interactors.Visuals;
 using UnityEngine.XR.Interaction.Toolkit.UI;
 using UnityEngine.XR.Management;
 
@@ -52,10 +53,10 @@ public class VRModeManager : MonoBehaviour
     public float stickDeadzone = 0.25f;
 
     [Header("UI panel (rig space, player metres)")]
-    public Vector3 uiLocalPos = new Vector3(-0.42f, 1.15f, 0.9f);
+    public Vector3 uiLocalPos = new Vector3(-0.34f, 1.15f, 0.72f);
     public float uiYaw = -25f;
     public float uiPitch = 10f;
-    public float uiWidth = 1.2f;
+    public float uiWidth = 1.1f;
 
     XROrigin origin;
     Transform rig;
@@ -65,6 +66,7 @@ public class VRModeManager : MonoBehaviour
     NearFarInteractor rightRay;
     Transform rightHand;
     readonly List<(CurveInteractionCaster caster, float baseDistance)> casters = new();
+    readonly List<(CurveVisualController line, float maxLen, float rest)> lines = new();
     float camNear, camFar;
 
     GridSystem grid;
@@ -126,6 +128,15 @@ public class VRModeManager : MonoBehaviour
 
         foreach (var c in o.GetComponentsInChildren<CurveInteractionCaster>(true))
             casters.Add((c, c.castDistance));
+        // the rays: straight, always drawn, and sized with the rig (a 3 mm line seen by an
+        // 18x giant is a hair; a 10 m line is half a metre)
+        foreach (var v in o.GetComponentsInChildren<CurveVisualController>(true))
+        {
+            v.lineDynamicsMode = LineDynamicsMode.Traditional;
+            foreach (var lp in new[] { v.noValidHitProperties, v.uiHitProperties, v.uiPressHitProperties, v.selectHitProperties, v.hoverHitProperties })
+                if (lp != null) lp.smoothlyCurveLine = false;
+            lines.Add((v, v.maxVisualCurveDistance, v.restingVisualLineLength));
+        }
 
         CreateActions();
     }
@@ -224,6 +235,37 @@ public class VRModeManager : MonoBehaviour
     /// <summary>Recording demo: bring the model and the panel back in front of the player.</summary>
     public void RecenterModel() { if (tabletop) Recenter(); }
 
+    // ---- recording demo: fixed viewpoints, switched with a stick flick
+    //      (model scale, eyes above the storey floor and horizontal distance, in player metres)
+    static readonly (string name, float scale, float eye, float dist)[] Views =
+    {
+        ("Table view", 12f, 0.60f, 0.75f),
+        ("Top-down view", 13f, 1.10f, 0.55f), // about 60° down: the floor plan, a slight glance down
+        ("Close-up view", 5f, 1.35f, 1.35f), // about 45° down: into the rooms, the client large
+    };
+    int view;
+    float eyeAbove = EyeAboveTable, viewDist = -1f;
+    bool viewLatched;
+
+    public string ViewName => Views[view].name;
+
+    /// <summary>Recording demo: aim every view at this point (the house, not the plot).</summary>
+    public void FocusModel(Vector3 center)
+    {
+        if (!tabletop) return;
+        pivot = new Vector3(center.x, pivot.y, center.z);
+        SetView(view);
+    }
+
+    public void SetView(int i)
+    {
+        view = (i % Views.Length + Views.Length) % Views.Length;
+        scale = Views[view].scale;
+        eyeAbove = Views[view].eye;
+        viewDist = Views[view].dist;
+        if (tabletop) Recenter();
+    }
+
     /// <summary>Put the model straight in front of the player at table height.</summary>
     void Recenter()
     {
@@ -234,9 +276,9 @@ public class VRModeManager : MonoBehaviour
         // the table top sits a fixed distance below the eyes, whatever height the headset
         // reports (floor or device tracking origin, sitting or standing)
         float eyeAboveRig = xrCam.transform.position.y - rig.position.y;
-        float floorY = pivot.y + EyeAboveTable * scale - eyeAboveRig;
+        float floorY = pivot.y + eyeAbove * scale - eyeAboveRig;
         if (eyeAboveRig < 0.3f * scale) floorY = pivot.y - tableHeight * scale; // not tracked yet
-        PlaceHead(pivot - fwd * (viewDistance * scale), floorY);
+        PlaceHead(pivot - fwd * ((viewDist >= 0f ? viewDist : viewDistance) * scale), floorY);
         PlacePanel(true);
     }
 
@@ -308,6 +350,13 @@ public class VRModeManager : MonoBehaviour
         xrCam.farClipPlane = camFar * Mathf.Max(1f, s);
         foreach (var (caster, baseDistance) in casters)
             if (caster != null) caster.castDistance = baseDistance * s;
+        foreach (var (line, maxLen, rest) in lines)
+        {
+            if (line == null) continue;
+            line.maxVisualCurveDistance = maxLen * s;
+            line.restingVisualLineLength = rest * s;
+            if (line.lineRenderer != null) line.lineRenderer.widthMultiplier = 1.6f * s;
+        }
     }
 
     void SyncPivotToLevel()
@@ -328,9 +377,21 @@ public class VRModeManager : MonoBehaviour
         if (GameUI.InteriorModalOpen) return;
         if (DemoDirector.Running)
         {
-            // recording demo: a fixed view of the model. Right trigger clicks buttons and
-            // inspects rooms, right grip skips the tour, right stick click recenters; nothing else.
-            if (tabletop) { SyncPivotToLevel(); if (rightStickClick.WasPressedThisFrame()) Recenter(); }
+            // recording demo: fixed views of the model. Trigger clicks buttons and inspects rooms,
+            // grip skips the tour, either stick left/right switches the view, stick click recenters.
+            if (!tabletop) return;
+            SyncPivotToLevel();
+            if (rightStickClick.WasPressedThisFrame() || catalogToggle.WasPressedThisFrame()) Recenter();
+            float sx = rightStick.ReadValue<Vector2>().x;
+            float lx = leftStick.ReadValue<Vector2>().x;
+            float flick = Mathf.Abs(sx) > Mathf.Abs(lx) ? sx : lx;
+            if (Mathf.Abs(flick) > 0.7f && !viewLatched)
+            {
+                viewLatched = true;
+                SetView(view + (flick > 0f ? 1 : -1));
+                DemoDirector.Say("View: " + ViewName + "   (stick left / right to switch)");
+            }
+            else if (Mathf.Abs(flick) < 0.3f) viewLatched = false;
             return;
         }
         if (menu.WasPressedThisFrame() && walk != null && (bm == null || bm.SessionStarted))

@@ -750,6 +750,16 @@ public class BuildManager : MonoBehaviour
         {
             floorDragging = false;
             HideGhost(); HideStairGhost(); HideRoofGhost();
+            // the tour steps the shown storey with the client: keep the fly-in running,
+            // or the upper floor never appears when the client climbs the stairs
+            if (reveal != null && flyDuration > 0.001f)
+                for (int i = 0; i < reveal.Length; i++)
+                {
+                    float target = TargetReveal(i);
+                    if (Mathf.Approximately(reveal[i], target)) continue;
+                    reveal[i] = Mathf.MoveTowards(reveal[i], target, Time.deltaTime / flyDuration);
+                    grid.ApplyLevelReveal(i, reveal[i]);
+                }
             return;
         }
 
