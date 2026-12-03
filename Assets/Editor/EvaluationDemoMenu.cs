@@ -175,6 +175,34 @@ public static class EvaluationDemoMenu
         OpenBrief();
     }
 
+    // ---- desktop / VR: this recording branch starts on the desktop even with a headset
+    //      plugged in (the client tour, tips and inspect card are desktop features)
+
+    const string VrItem = Root + "Start In VR When A Headset Is Connected";
+
+    static UnityEngine.XR.Management.XRGeneralSettings StandaloneXR() =>
+        UnityEditor.XR.Management.XRGeneralSettingsPerBuildTarget.XRGeneralSettingsForBuildTarget(BuildTargetGroup.Standalone);
+
+    [MenuItem(VrItem)]
+    static void ToggleVr()
+    {
+        var s = StandaloneXR();
+        if (s == null) { Debug.LogWarning("No XR settings for Standalone."); return; }
+        s.InitManagerOnStart = !s.InitManagerOnStart;
+        EditorUtility.SetDirty(s);
+        AssetDatabase.SaveAssets();
+        Debug.Log(s.InitManagerOnStart ? "Next Play starts in VR when a headset is connected."
+                                       : "Next Play starts on the desktop (headset ignored).");
+    }
+
+    [MenuItem(VrItem, true)]
+    static bool ToggleVrCheck()
+    {
+        var s = StandaloneXR();
+        Menu.SetChecked(VrItem, s != null && s.InitManagerOnStart);
+        return !Application.isPlaying; // takes effect on the next Play
+    }
+
     /// <summary>Show the five first-time tips again (they are stored in PlayerPrefs).</summary>
     [MenuItem(Root + "Reset First-Time Tips")]
     static void ResetTips()
