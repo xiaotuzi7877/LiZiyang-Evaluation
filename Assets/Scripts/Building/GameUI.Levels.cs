@@ -100,7 +100,7 @@ public partial class GameUI
         var client = Line("", 16, -62f, 44f, fontSerif);
         client.fontStyle = FontStyles.Italic;
         client.color = new Color(1f, 1f, 1f, 0.65f);
-        var status = Line("", 18, -114f, 28f);
+        var status = Line("", 16, -112f, 54f);
         return (status, client);
     }
 
@@ -124,6 +124,8 @@ public partial class GameUI
             {
                 string best = st.bestMax > 0 ? "  " + st.bestScore + "/" + st.bestMax : "";
                 statusText.text = "✓ PASSED" + best;
+                if (st.bestRank > (int)RoomRank.None)
+                    statusText.text += $"\nBest {(RoomRank)st.bestRank}  /  {st.bestStars} of 3 stars";
                 statusText.color = PassedColor;
             }
             else if (st.started)
@@ -159,6 +161,7 @@ public partial class GameUI
     /// <summary>Result panel's Next Level: save this level, open the next one.</summary>
     void GoToNextLevel()
     {
+        CloseStudio();
         if (mission == null || !mission.HasNextLevel)
         {
             ReturnToMenu();

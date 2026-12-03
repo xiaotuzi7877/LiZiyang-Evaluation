@@ -20,6 +20,10 @@ MonoBehaviour:
   price: 1450
   roomHint: kitchen
   category: 4
+  functionTags:
+  - cold-storage
+  styleTags:
+  - cozy
   workshopReward: 0
   stats:
     comfort: 2

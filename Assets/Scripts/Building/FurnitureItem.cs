@@ -60,6 +60,7 @@ public class FurnitureItem : ScriptableObject
     public FurnitureStats stats;
     [Min(0), Tooltip("Total career XP needed to buy this item in story mode. Zero makes it a starter.")]
     public int unlockXP;
+    [TextArea] public string unlockDescription;
 
     public string DisplayName => string.IsNullOrEmpty(displayName) ? name : displayName;
 

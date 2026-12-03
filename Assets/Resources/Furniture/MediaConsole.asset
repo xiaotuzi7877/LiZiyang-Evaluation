@@ -20,6 +20,11 @@ MonoBehaviour:
   price: 2400
   roomHint: living
   category: 2
+  functionTags:
+  - storage
+  - display
+  styleTags:
+  - modern
   workshopReward: 0
   stats: {comfort: 3, utility: 4, design: 4, trendiness: 3}
   unlockXP: 750

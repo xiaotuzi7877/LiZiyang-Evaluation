@@ -12,14 +12,18 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 868c7c2c3b8884900ba70082bae83cf8, type: 3}
   m_Name: WritingDesk
   m_EditorClassIdentifier: Assembly-CSharp::FurnitureItem
-  displayName: Writing Desk
+  displayName: Oak Writing Desk
   size: {x: 1.5, y: 0.88, z: 0.75}
   color: {r: 0.64, g: 0.45, b: 0.29, a: 1}
   prefersWall: 1
   prefab: {fileID: 100000, guid: 27db36f0bbe141f587b85904d0fab1e7, type: 3}
   price: 725
-  roomHint:
+  roomHint: study
   category: 2
+  functionTags:
+  - desk
+  styleTags:
+  - natural
   workshopReward: 0
   stats:
     comfort: 2

@@ -1,0 +1,33 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 868c7c2c3b8884900ba70082bae83cf8, type: 3}
+  m_Name: HeirloomCrib
+  m_EditorClassIdentifier: Assembly-CSharp::FurnitureItem
+  displayName: Heirloom Crib
+  size: {x: 1.5, y: 1, z: 0.75}
+  color: {r: 0.83, g: 0.67, b: 0.5, a: 1}
+  prefersWall: 1
+  prefab: {fileID: 100000, guid: 88b71bc157834f11ae2e16e049f7afd8, type: 3}
+  price: 2100
+  roomHint: bedroom
+  category: 1
+  functionTags:
+  - crib
+  styleTags:
+  - cozy
+  workshopReward: 0
+  stats:
+    comfort: 5
+    utility: 5
+    design: 4
+    trendiness: 3
+  unlockXP: 1100

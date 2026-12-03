@@ -20,6 +20,11 @@ MonoBehaviour:
   price: 780
   roomHint: kitchen
   category: 4
+  functionTags:
+  - sink
+  - storage
+  styleTags:
+  - modern
   workshopReward: 0
   stats:
     comfort: 1

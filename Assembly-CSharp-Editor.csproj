@@ -52,10 +52,20 @@
     <Analyzer Include="C:\Program Files\Unity\Hub\Editor\6000.5.6f1\Editor\Data\BCLExtensions\TargetingPacks\netstandard2.1\analyzers\dotnet\roslyn4.0\cs\System.Text.Json.SourceGeneration.dll" />
   </ItemGroup>
   <ItemGroup>
+    <Compile Include="Assets\Editor\AccessibilityPlayCheck.cs" />
+    <Compile Include="Assets\Editor\InteriorSamplesValidation.cs" />
     <Compile Include="Assets\TutorialInfo\Scripts\Editor\ReadmeEditor.cs" />
     <Compile Include="Assets\Editor\InteriorDecorationSetup.cs" />
     <Compile Include="Assets\Editor\IconImportSettings.cs" />
+    <Compile Include="Assets\Editor\Tests\ClientEvaluationTests.cs" />
+    <Compile Include="Assets\Editor\FinishInspectionValidation.cs" />
     <Compile Include="Assets\Editor\ClientBrief\ClientBriefSetup.cs" />
+    <Compile Include="Assets\Editor\Tests\ClientEvaluationPlayModeTests.cs" />
+    <Compile Include="Assets\Editor\EvaluationDemoMenu.cs" />
+    <Compile Include="Assets\Editor\InteriorRecoveryValidation.cs" />
+    <Compile Include="Assets\Editor\FurnitureComfortValidation.cs" />
+    <Compile Include="Assets\Editor\InteriorSampleOutlineValidation.cs" />
+    <Compile Include="Assets\Editor\InteriorWorkshopValidation.cs" />
   </ItemGroup>
   <ItemGroup>
     <Reference Include="UnityEngine">

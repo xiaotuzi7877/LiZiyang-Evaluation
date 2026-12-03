@@ -13,6 +13,7 @@ public partial class GameUI
     SubmissionState submitState = SubmissionState.Idle;
     CommissionResult submitted;
     int submitPreviousXP;
+    bool reportAnnounced, newClientInvite;
     readonly Dictionary<string, int> locateCycle = new Dictionary<string, int>();
 
     public enum SubmissionState { Idle, Confirming, Touring, Report }
@@ -209,6 +210,8 @@ public partial class GameUI
         var frozen = eval.EvaluateForSubmit();
         if (frozen == null) { submitState = SubmissionState.Idle; return; }
         submitPreviousXP = mission.CareerXP;
+        reportAnnounced = false;
+        newClientInvite = frozen.passed && mission.HasNextLevel && !MissionManager.PeekLevel(mission.LevelIndex).passed;
         mission.Commit(frozen);                 // the only payout; the tour and report only read it
         submitted = frozen;
         clientBrief.SetVerdict(mission.VerdictText(), frozen.passed, mission.HasNextLevel);
@@ -271,8 +274,9 @@ public partial class GameUI
                 CloseReport();
                 ShowCareerResult(submitPreviousXP);
             }, true));
-        clientBrief.ShowReport(res, mission.Current.persona, xp, mission.ClientWords(), buttons);
-        if (FeedbackFX.I != null && res.passed) FeedbackFX.I.Chime(Vector3.zero, 1.2f);
+        clientBrief.ShowReport(res, mission.Current.persona, xp, mission.ClientWords(), buttons, !reportAnnounced);
+        if (!reportAnnounced && studioAudio != null) studioAudio.PlayCue(CareerCue.Report);
+        reportAnnounced = true;
     }
 
     void CloseReport()

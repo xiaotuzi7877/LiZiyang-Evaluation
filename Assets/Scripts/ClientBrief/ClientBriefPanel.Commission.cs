@@ -478,12 +478,13 @@ public partial class ClientBriefPanel
     }
 
     /// <summary>Submit step 3: the frozen result as a report card.</summary>
-    public void ShowReport(CommissionResult res, string client, string xpLine, string clientWords, List<ReportButton> buttons)
+    public void ShowReport(CommissionResult res, string client, string xpLine, string clientWords, List<ReportButton> buttons, bool newlyReady = false)
     {
         var card = OpenModal("CommissionReport", new Vector2(720, 560));
         float y = -22;
-        var tag = NewText("Tag", card, "COMMISSION REPORT", 14, Accent, ref y, 20);
+        var tag = NewText("Tag", card, newlyReady ? "COMMISSION REPORT  /  READY" : "COMMISSION REPORT", 14, Accent, ref y, 20);
         tag.characterSpacing = 4;
+        if (newlyReady && isActiveAndEnabled) StartCoroutine(StampReport(tag));
         NewText("Title", card, res.title, 24, TitleColor, ref y, 34).fontStyle = FontStyles.Bold;
 
         // verdict + rank + stars
@@ -557,5 +558,21 @@ public partial class ClientBriefPanel
         card.sizeDelta = new Vector2(720, Mathf.Max(360, -y + 90));
         if (isActiveAndEnabled)
             StartCoroutine(RevealReport(res, satText, satText.text, rank.rectTransform, stars, fills));
+    }
+
+    static System.Collections.IEnumerator StampReport(TMP_Text tag)
+    {
+        var rect = tag.rectTransform;
+        Vector2 rest = rect.anchoredPosition;
+        for (float t = 0; t < .32f && tag != null; t += Time.unscaledDeltaTime)
+        {
+            float k = Mathf.SmoothStep(0, 1, t / .32f);
+            rect.anchoredPosition = rest + Vector2.up * (10 * (1 - k));
+            tag.alpha = k;
+            yield return null;
+        }
+        if (tag == null) yield break;
+        rect.anchoredPosition = rest;
+        tag.alpha = 1;
     }
 }

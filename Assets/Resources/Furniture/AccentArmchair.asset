@@ -20,6 +20,13 @@ MonoBehaviour:
   price: 1250
   roomHint: living
   category: 2
+  functionTags:
+  - lounge
+  - seat
+  - chair
+  styleTags:
+  - cozy
+  - modern
   workshopReward: 0
   stats: {comfort: 5, utility: 2, design: 3, trendiness: 3}
   unlockXP: 450

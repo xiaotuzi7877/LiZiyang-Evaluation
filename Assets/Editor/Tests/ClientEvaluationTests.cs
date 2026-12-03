@@ -37,6 +37,22 @@ public class ClientEvaluationTests
 
     static RequirementResult Req(CommissionResult r, string id) => r.requirements.First(x => x.id == id);
 
+    [Test]
+    public void CareerCatalog_ReadingChairAndSharedTableUnlockTogether()
+    {
+        var catalog = Resources.LoadAll<FurnitureItem>("Furniture");
+        var chair = catalog.Single(item => item.name == "ErgonomicReadingChair");
+        var table = catalog.Single(item => item.name == "SharedWorktable");
+        foreach (var item in new[] { chair, table })
+        {
+            Assert.AreEqual(900, item.unlockXP);
+            Assert.IsNotNull(item.prefab);
+            Assert.IsNotEmpty(item.unlockDescription);
+        }
+        Assert.Greater(chair.stats.comfort, table.stats.comfort);
+        Assert.Greater(table.stats.utility, chair.stats.utility);
+    }
+
     /// <summary>3×3 bedroom with a front door, an outside window and a roof.</summary>
     void Bedroom(int x0 = 2, int z0 = 2, bool bed = true, bool roof = true)
     {
@@ -406,6 +422,20 @@ public class ClientEvaluationTests
         var found = space.rooms.Select(r => r.type).ToList();
         foreach (var t in sets.Keys.Take(found.Count)) CollectionAssert.Contains(found, t);
         Assert.AreEqual(8, RoomTypes.All.Length);
+    }
+
+    [TestCase("study", "WritingDesk", "Chair")]
+    [TestCase("kitchen", "Stove", "Refrigerator")]
+    [TestCase("nursery", "HeirloomCrib", "LibraryBookcase")]
+    [TestCase("bathroom", "Toilet", "SpaSoakingTub")]
+    public void CareerFurnitureQualifiesForClientRooms(string room, string first, string second)
+    {
+        kit.Room(2, 2, 5, 5);
+        kit.Door(4, 2, 0);
+        Assert.IsEmpty(kit.Furnish(2, 2, 5, 5, 0, first, second));
+        kit.Roof(0);
+        var result = CommissionEvaluator.Evaluate(g, MakeBrief(100000, Rooms(room, 1)));
+        Assert.IsTrue(Req(result, "rooms." + room).pass);
     }
 
     // ---------------------------------------------------------------- A20: every commission is solvable

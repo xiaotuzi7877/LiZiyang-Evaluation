@@ -20,6 +20,10 @@ MonoBehaviour:
   price: 1050
   roomHint: kitchen
   category: 4
+  functionTags:
+  - cook
+  styleTags:
+  - modern
   workshopReward: 0
   stats:
     comfort: 1

@@ -20,6 +20,11 @@ MonoBehaviour:
   price: 2200
   roomHint: kitchen
   category: 4
+  functionTags:
+  - storage
+  - table
+  styleTags:
+  - natural
   workshopReward: 0
   stats:
     comfort: 2

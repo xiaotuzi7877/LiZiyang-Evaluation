@@ -20,6 +20,10 @@ MonoBehaviour:
   price: 1100
   roomHint: bedroom
   category: 1
+  functionTags:
+  - storage
+  styleTags:
+  - natural
   workshopReward: 0
   stats:
     comfort: 3

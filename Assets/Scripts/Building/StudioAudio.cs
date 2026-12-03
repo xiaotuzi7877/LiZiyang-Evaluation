@@ -2,6 +2,7 @@ using System;
 using UnityEngine;
 
 public enum StudioChannel { Master, Music, Effects, Ambience, Interface }
+public enum CareerCue { Report, Furniture, Trophy, Invitation }
 
 // Assign project audio clips here as they become available. Procedural placeholders
 // keep the same five-channel controls usable in a build without imported audio.
@@ -9,7 +10,9 @@ public class StudioAudio : MonoBehaviour
 {
     public AudioClip[] stageMusic;
     public AudioClip roomTone, buttonClick;
-    AudioSource music, ambience, ui;
+    AudioSource music, ambience, ui, career;
+    AudioSource rewardSpeaker;
+    readonly AudioClip[] careerSounds = new AudioClip[4];
     AudioClip[] tunes;
     AudioClip wind, click;
     int stage = -1;
@@ -21,7 +24,18 @@ public class StudioAudio : MonoBehaviour
     {
         for (int i = 0; i < gains.Length; i++)
             gains[i] = PlayerPrefs.GetFloat("studio.volume." + (StudioChannel)i, defaults[i]);
-        music = Voice(true); ambience = Voice(true); ui = Voice(false);
+        music = Voice(true); ambience = Voice(true); ui = Voice(false); career = Voice(false);
+        var speaker = new GameObject("Reward display speaker");
+        speaker.transform.SetParent(transform, false);
+        rewardSpeaker = speaker.AddComponent<AudioSource>();
+        rewardSpeaker.playOnAwake = false;
+        rewardSpeaker.spatialBlend = 1;
+        rewardSpeaker.minDistance = 2;
+        rewardSpeaker.dopplerLevel = 0;
+        careerSounds[(int)CareerCue.Report] = Motif("Report ready", .10f, 523, 392);
+        careerSounds[(int)CareerCue.Furniture] = Motif("Catalog unlock", .075f, 440, 554, 659);
+        careerSounds[(int)CareerCue.Trophy] = Motif("Trophy awarded", .12f, 523, 659, 784, 1047);
+        careerSounds[(int)CareerCue.Invitation] = Motif("Client mail", .15f, 880, 659);
         tunes = new AudioClip[3];
         click = buttonClick != null ? buttonClick : Generate("Menu tap", .09f,
             t => .13f * Mathf.Sin(2 * Mathf.PI * 660 * t) * Mathf.Exp(-65 * t));
@@ -41,6 +55,18 @@ public class StudioAudio : MonoBehaviour
         var source = gameObject.AddComponent<AudioSource>();
         source.playOnAwake = false; source.loop = loop;
         return source;
+    }
+
+    static AudioClip Motif(string label, float beat, params int[] notes)
+    {
+        return Generate(label, beat * notes.Length, t =>
+        {
+            int index = Mathf.Min((int)(t / beat), notes.Length - 1);
+            float age = t - index * beat;
+            float envelope = Mathf.Clamp01(age / .006f) * Mathf.Exp(-3 * age / beat)
+                * Mathf.Clamp01((beat - age) / .015f);
+            return .25f * envelope * Mathf.Sin(2 * Mathf.PI * notes[index] * age);
+        });
     }
 
     static AudioClip Generate(string label, float seconds, Func<float, float> sample)
@@ -93,12 +119,23 @@ public class StudioAudio : MonoBehaviour
         music.volume = Gain(StudioChannel.Music);
         ambience.volume = Gain(StudioChannel.Ambience);
         ui.volume = Gain(StudioChannel.Interface);
+        career.volume = Gain(StudioChannel.Effects);
+        rewardSpeaker.volume = Gain(StudioChannel.Effects);
     }
 
     public void Tap() => ui.PlayOneShot(click);
+    public void PlayCue(CareerCue cue) => career.PlayOneShot(careerSounds[(int)cue]);
+
+    public void PlayRewardAt(Vector3 worldPosition)
+    {
+        rewardSpeaker.transform.position = worldPosition;
+        rewardSpeaker.clip = careerSounds[(int)CareerCue.Furniture];
+        rewardSpeaker.Play();
+    }
 
     void OnDestroy()
     {
+        foreach (var clip in careerSounds) if (clip != null) Destroy(clip);
         if (tunes != null) foreach (var tune in tunes) if (tune != null) Destroy(tune);
         if (wind != null && roomTone == null) Destroy(wind);
         if (click != null && buttonClick == null) Destroy(click);

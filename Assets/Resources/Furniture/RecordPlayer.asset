@@ -20,6 +20,11 @@ MonoBehaviour:
   price: 3100
   roomHint: living
   category: 2
+  functionTags:
+  - display
+  - music
+  styleTags:
+  - cozy
   workshopReward: 0
   stats: {comfort: 4, utility: 3, design: 5, trendiness: 5}
   unlockXP: 1500

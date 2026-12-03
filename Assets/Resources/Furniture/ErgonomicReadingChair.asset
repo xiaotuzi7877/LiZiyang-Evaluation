@@ -1,0 +1,33 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 868c7c2c3b8884900ba70082bae83cf8, type: 3}
+  m_Name: ErgonomicReadingChair
+  m_EditorClassIdentifier: Assembly-CSharp::FurnitureItem
+  displayName: Ergonomic Reading Chair
+  size: {x: 1, y: 0.92, z: 1}
+  color: {r: 0.34, g: 0.53, b: 0.52, a: 1}
+  prefersWall: 0
+  prefab: {fileID: 100000, guid: 727c7e416ef059b18f4347aaca225ddb, type: 3}
+  price: 1750
+  roomHint: living
+  category: 2
+  functionTags:
+  - lounge
+  - seat
+  - chair
+  styleTags:
+  - cozy
+  - modern
+  workshopReward: 0
+  stats: {comfort: 5, utility: 4, design: 3, trendiness: 2}
+  unlockXP: 900
+  unlockDescription: A supportive seat for clients who want a comfortable reading nook.

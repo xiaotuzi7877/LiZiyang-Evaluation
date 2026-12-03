@@ -20,6 +20,12 @@ MonoBehaviour:
   price: 850
   roomHint: dining
   category: 3
+  functionTags:
+  - storage
+  - display
+  styleTags:
+  - natural
+  - japanese
   workshopReward: 0
   stats:
     comfort: 3

@@ -20,6 +20,10 @@ MonoBehaviour:
   price: 650
   roomHint: bathroom
   category: 5
+  functionTags:
+  - sink
+  styleTags:
+  - modern
   workshopReward: 0
   stats: {comfort: 1, utility: 4, design: 2, trendiness: 1}
   unlockXP: 200

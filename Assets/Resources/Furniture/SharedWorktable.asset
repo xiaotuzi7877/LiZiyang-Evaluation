@@ -1,0 +1,35 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 868c7c2c3b8884900ba70082bae83cf8, type: 3}
+  m_Name: SharedWorktable
+  m_EditorClassIdentifier: Assembly-CSharp::FurnitureItem
+  displayName: Shared Worktable
+  size: {x: 1.5, y: 0.88, z: 0.75}
+  color: {r: 0.64, g: 0.45, b: 0.29, a: 1}
+  prefersWall: 1
+  prefab: {fileID: 100000, guid: 27db36f0bbe141f587b85904d0fab1e7, type: 3}
+  price: 1950
+  roomHint: study
+  category: 2
+  functionTags:
+  - desk
+  - table
+  styleTags:
+  - natural
+  workshopReward: 0
+  stats:
+    comfort: 3
+    utility: 5
+    design: 4
+    trendiness: 2
+  unlockXP: 900
+  unlockDescription: A shared work surface for clients who need a practical home office.
