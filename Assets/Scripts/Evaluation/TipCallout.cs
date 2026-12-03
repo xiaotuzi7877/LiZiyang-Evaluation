@@ -72,6 +72,13 @@ public class TipCallout : MonoBehaviour
         if (pending.Count > 0) pending.Dequeue()();
     }
 
+    /// <summary>Drop the current tip and everything waiting (a new phase, e.g. the tour, starts).</summary>
+    public void ClearAll()
+    {
+        pending.Clear();
+        Clear();
+    }
+
     bool Wait(Action show)
     {
         if (!Showing) return false;

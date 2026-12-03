@@ -99,7 +99,7 @@ public class ClientNPC : MonoBehaviour
         bubbleCanvas.sortingOrder = 60;
         var crt = (RectTransform)cgo.transform;
         crt.sizeDelta = new Vector2(360, 80);
-        crt.localScale = Vector3.one * 0.011f;
+        crt.localScale = Vector3.one * 0.0085f;
         var bg = new GameObject("Bg", typeof(RectTransform));
         bg.transform.SetParent(cgo.transform, false);
         var brt = (RectTransform)bg.transform;
@@ -208,8 +208,9 @@ public class ClientNPC : MonoBehaviour
             else if (cam != null)
             {
                 bubbleCanvas.transform.rotation = cam.transform.rotation;
-                // above the head on screen, so the face stays visible
-                bubbleCanvas.transform.position = transform.position + Vector3.up * 1.5f + cam.transform.up * 0.9f;
+                // above the head on screen, so the face stays visible, and above wall height:
+                // the tour camera looks down, so no wall stands between it and the bubble
+                bubbleCanvas.transform.position = transform.position + Vector3.up * 2.9f + cam.transform.up * 0.6f;
             }
         }
         // gaze: by default the client watches the player (the camera); LookAt points it at

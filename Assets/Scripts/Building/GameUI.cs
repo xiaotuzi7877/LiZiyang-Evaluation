@@ -371,8 +371,10 @@ public partial class GameUI : MonoBehaviour
         var go = new GameObject("Toast", typeof(RectTransform), typeof(CanvasGroup), typeof(Image));
         go.transform.SetParent(parent, false);
         toastPanel = (RectTransform)go.transform;
-        toastPanel.anchorMin = toastPanel.anchorMax = toastPanel.pivot = new Vector2(0.5f, 0.5f);
-        toastPanel.anchoredPosition = new Vector2(0f, 60f);
+        // recording branch: just above the tool bar, so messages never cover the house
+        toastPanel.anchorMin = toastPanel.anchorMax = new Vector2(0.5f, 0f);
+        toastPanel.pivot = new Vector2(0.5f, 0f);
+        toastPanel.anchoredPosition = new Vector2(0f, 140f);
         toastGroup = go.GetComponent<CanvasGroup>();
         toastGroup.alpha = 0f;
         toastGroup.blocksRaycasts = false;
@@ -414,8 +416,13 @@ public partial class GameUI : MonoBehaviour
         toastText.text = msg;
 
         // fit the capsule to the text: one line when it fits, wrapped otherwise
-        Vector2 pref = toastText.GetPreferredValues(msg, ToastMaxTextWidth, 0f);
-        float w = Mathf.Min(pref.x, ToastMaxTextWidth);
+        // recording branch: while the brief fills the left of the screen, the message sits
+        // in the free area to its right instead of over the panel
+        bool briefUp = clientBrief != null && clientBrief.Visible && !VRModeManager.Active;
+        float maxW = briefUp ? 720f : ToastMaxTextWidth;
+        toastPanel.anchoredPosition = new Vector2(briefUp ? 362f : 0f, toastPanel.anchoredPosition.y);
+        Vector2 pref = toastText.GetPreferredValues(msg, maxW, 0f);
+        float w = Mathf.Min(pref.x, maxW);
         float h = toastText.GetPreferredValues(msg, w, 0f).y;
         ((RectTransform)toastText.transform).sizeDelta = new Vector2(w, h);
         toastPanel.sizeDelta = new Vector2(w + ToastPadX * 2f, Mathf.Max(h + ToastPadY * 2f, 56f));

@@ -151,8 +151,8 @@ public class ClientTourDirector : MonoBehaviour
         float start = Time.time;
         var cfg = EvaluationConfig.Active;
         npc = ClientNPC.Spawn(World(space.SpawnLocal), new Color(0.85f, 0.45f, 0.30f));
-        npc.Say("Let's see my new home!", ClientNPC.Mood.Curious, 1.6f);
-        yield return new WaitForSeconds(1.2f);
+        npc.Say("Let's see my new home!", ClientNPC.Mood.Curious, 2.8f);
+        yield return new WaitForSeconds(2.2f); // the camera glides in first: let the opening line be seen
 
         // rooms to visit: typed, reachable rooms, nearest first
         var visit = new List<SpaceRoom>();

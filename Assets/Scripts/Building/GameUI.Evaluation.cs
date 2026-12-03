@@ -40,6 +40,23 @@ public partial class GameUI
     void OnBriefShown()
     {
         if (clientBrief == null || !clientBrief.Visible || mission == null || !mission.HasBrief || mission.Current == null) return;
+        // a message raised before the brief opened sits mid-screen, over the panel: move it aside
+        if (toastPanel != null && toastPanel.gameObject.activeSelf && !string.IsNullOrEmpty(toastText.text)) // (it switches itself off once faded)
+            ShowToast(toastText.text);
+        if (PlayerPrefs.GetInt("uikea.eval.tip.0", 0) == 1) return;
+        StartCoroutine(Tip0AfterToast());
+    }
+
+    /// <summary>The level-start message sits mid-screen for a few seconds: let it go first,
+    /// so the brief's tip is not drawn over it.</summary>
+    System.Collections.IEnumerator Tip0AfterToast()
+    {
+        float start = Time.unscaledTime, giveUp = start + 7f;
+        while (Time.unscaledTime < giveUp &&
+               (Time.unscaledTime - start < 0.4f || // the toast fades in from 0
+                (toastPanel != null && toastPanel.gameObject.activeSelf && toastGroup.alpha > 0.05f)))
+            yield return null;
+        if (clientBrief == null || !clientBrief.Visible) yield break;
         Tip(0, "Must-haves decide if the client accepts the house; wishes only raise satisfaction. Click a line to find it.",
             (t, s) => t.ShowBeside(() => clientBrief != null ? clientBrief.BriefAnchor : null, s));
     }
@@ -105,7 +122,7 @@ public partial class GameUI
             {
                 ShowToast("Room recognised: " + r.label);
                 FlashRoom(r);
-                var above = eval.WorldOf(r.level, r.heart) + Vector3.up * 4.6f; // over the room's floating label
+                var above = eval.WorldOf(r.level, r.heart) + Vector3.up * 3.6f; // just over the room's label
                 Tip(1, "A room counts once it is closed by walls (doors are fine), fully floored and has its core furniture inside.",
                     (t, s) => t.ShowAt(above, s));
                 break;
@@ -182,7 +199,12 @@ public partial class GameUI
         if (iso != null && iso.pivot != null)
         {
             var w = eval.WorldOf(f.level, f.cell);
-            iso.pivot.position = new Vector3(w.x, iso.pivot.position.y, w.z);
+            var p = new Vector3(w.x, iso.pivot.position.y, w.z);
+            // the brief covers the left of the screen: put the spot right of centre, clear of it
+            var cam = Camera.main;
+            if (clientBrief != null && clientBrief.Visible && cam.orthographic)
+                p -= Vector3.ProjectOnPlane(cam.transform.right, Vector3.up).normalized * (0.3f * cam.orthographicSize * cam.aspect);
+            iso.pivot.position = p;
         }
     }
 
@@ -201,6 +223,7 @@ public partial class GameUI
             if (studioAudio != null) studioAudio.Tap();
             ShowToast("Not submitted. Keep building; the brief stays live.");
         });
+        if (TipCallout.Instance != null) TipCallout.Instance.ClearAll(); // build-phase tips would queue ahead of this one
         Tip(3, "Submitting is never final: build on and submit again; a better result pays only the difference.",
             (t, s) => t.ShowBeside(() => clientBrief != null ? clientBrief.ModalCard : null, s));
     }
@@ -234,8 +257,11 @@ public partial class GameUI
         {
             ShowToast(VRModeManager.Active ? "The client is looking around. Right grip to skip." : "The client is looking around. Esc to skip.");
             director.Play(submitted, mission.Current, ShowSubmissionReport);
+            if (TipCallout.Instance != null) TipCallout.Instance.ClearAll(); // build-phase tips are stale now
             if (ClientTourDirector.Active)
-                Tip(4, "The client walks through and reacts room by room. Esc skips; the report can replay the tour.",
+                Tip(4, VRModeManager.Active
+                        ? "The client walks through and reacts room by room. Right grip skips; the report can replay the tour."
+                        : "The client walks through and reacts room by room. Esc skips; the report can replay the tour.",
                     (t, s) => t.ShowAt(() => director.Npc != null ? director.Npc.transform : null, Vector3.up * 3.4f, s));
         }
         else if (TourCamera.Instance != null && !TourCamera.Active)
@@ -250,6 +276,7 @@ public partial class GameUI
     {
         if (submitted == null) { submitState = SubmissionState.Idle; return; }
         submitState = SubmissionState.Report;
+        toastUntil = Mathf.Min(toastUntil, Time.unscaledTime); // the tour's "Esc to skip" is stale: fade it out
         bool skipped = ClientTourDirector.Instance != null && ClientTourDirector.Instance.Skipped;
         if (skipped && studioAudio != null) studioAudio.Tap();
         if (toastPanel != null && toastPanel.gameObject.activeSelf)

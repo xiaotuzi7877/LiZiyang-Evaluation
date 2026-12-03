@@ -69,10 +69,11 @@ public class RoomOverlay : MonoBehaviour
             string state = problem ? "<color=#F08070>needs work</color>" : string.IsNullOrEmpty(room.type) ? "" : "<color=#8CE09E>ok</color>";
             var go = new GameObject("RoomLabel_" + room.id);
             go.transform.SetParent(transform, false);
-            go.transform.position = EvaluationService.Instance.WorldOf(level, room.heart) + Vector3.up * (grid.wallHeight + 1.6f); // above walls and roof
+            go.transform.position = EvaluationService.Instance.WorldOf(level, room.heart) + Vector3.up * (grid.wallHeight + 0.4f); // just above the walls, so each label sits over its own room
             var t = go.AddComponent<TextMeshPro>();
             t.text = $"<b>{name}</b>\n{room.area:0} m²  {state}";
-            t.fontSize = 5.5f;
+            t.fontSize = 3.8f;   // neighbouring rooms' labels no longer run into each other
+            t.isOverlay = true;  // never hidden behind a wall
             t.alignment = TextAlignmentOptions.Center;
             t.color = problem ? Bad : string.IsNullOrEmpty(room.type) ? Plain : Good;
             t.outlineWidth = 0.18f;
@@ -106,7 +107,6 @@ public class RoomOverlay : MonoBehaviour
         var c = good ? Good : Bad;
         if (mat.HasProperty("_BaseColor")) mat.SetColor("_BaseColor", c); else mat.color = c;
         ring.GetComponent<Renderer>().sharedMaterial = mat;
-        StartCoroutine(Pulse(ring.transform, mat, grid.cellSize));
         // a beam up through the roof, so the spot is visible from the build camera
         var beam = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
         beam.name = "EvalBeam";
@@ -116,10 +116,12 @@ public class RoomOverlay : MonoBehaviour
         beam.transform.position = ring.transform.position + Vector3.up * h * 0.5f;
         beam.transform.localScale = new Vector3(0.12f, h * 0.5f, 0.12f);
         beam.GetComponent<Renderer>().sharedMaterial = mat;
-        Destroy(beam, 2.2f);
+        StartCoroutine(Pulse(ring.transform, mat, grid.cellSize, beam));
     }
 
-    System.Collections.IEnumerator Pulse(Transform t, Material m, float size)
+    // ring, beam and their shared material go together on real time, so a slowed or paused
+    // game never leaves the beam drawing with a destroyed (magenta) material
+    System.Collections.IEnumerator Pulse(Transform t, Material m, float size, GameObject beam)
     {
         float start = Time.unscaledTime, dur = 2.2f;
         while (t != null && Time.unscaledTime - start < dur)
@@ -130,6 +132,7 @@ public class RoomOverlay : MonoBehaviour
             yield return null;
         }
         if (t != null) Destroy(t.gameObject);
+        if (beam != null) Destroy(beam);
         yield return null;
         Destroy(m);
     }
@@ -147,7 +150,8 @@ public class RoomOverlay : MonoBehaviour
     {
         var kb = Keyboard.current;
         bool vr = VRModeManager.Active;
-        if ((kb == null && !vr) || res == null || GameUI.StudioOpen) { HideCard(); return; }
+        if ((kb == null && !vr) || res == null || GameUI.StudioOpen || ClientBriefPanel.ModalOpen || ClientTourDirector.Active)
+        { HideCard(); return; } // the submit dialog, the report and the tour own the screen
         if (vr && vrInspect == null)
         {
             vrInspect = new InputAction(type: InputActionType.Button, binding: "<XRController>{LeftHand}/{TriggerButton}");

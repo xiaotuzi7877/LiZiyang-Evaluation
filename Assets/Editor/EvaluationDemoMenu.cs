@@ -53,6 +53,44 @@ public static class EvaluationDemoMenu
         var ui = Object.FindAnyObjectByType<GameUI>();
         if (ui == null) { Debug.LogWarning("No GameUI in the scene."); return; }
         typeof(GameUI).GetMethod("StartLevel", BindingFlags.Instance | BindingFlags.NonPublic)?.Invoke(ui, new object[] { index });
+        Tidy();
+    }
+
+    /// <summary>Recording polish after a house is built: hide the stray test sofa left in the
+    /// scene, show the ground floor without its roof (a fresh roof stays up until the level
+    /// view refreshes), and frame the house to the right of the brief panel.</summary>
+    static void Tidy()
+    {
+        foreach (var t in Object.FindObjectsByType<Transform>(FindObjectsSortMode.None))
+            if (t.parent == null && t.name == "BrownSofa") t.gameObject.SetActive(false);
+        var bm = Object.FindAnyObjectByType<BuildManager>();
+        var grid = Object.FindAnyObjectByType<GridSystem>();
+        if (bm == null || grid == null) return;
+        bm.currentLevel = 0;
+        bm.SnapReveal();
+        FrameHouse(grid);
+    }
+
+    static void FrameHouse(GridSystem grid)
+    {
+        var cam = Camera.main;
+        var iso = cam != null ? cam.GetComponent<IsoCameraController>() : null;
+        if (iso == null || iso.pivot == null || !iso.isActiveAndEnabled) return; // VR: the rig frames itself
+        bool any = false; Bounds b = default;
+        foreach (var r in grid.GetComponentsInChildren<Renderer>())
+        {
+            if (!r.enabled || r.transform.parent == null || r.transform.parent.name != "Floors") continue;
+            if (!any) { b = r.bounds; any = true; } else b.Encapsulate(r.bounds);
+        }
+        if (!any) return;
+        cam.orthographicSize = Mathf.Clamp(Mathf.Max(b.size.x, b.size.z) * 0.62f, 6f, 12f);
+        // the brief covers the left ~45% of the screen: put the house centre at about 68% across
+        var right = Vector3.ProjectOnPlane(cam.transform.right, Vector3.up).normalized;
+        float halfW = cam.orthographicSize * cam.aspect;
+        var c = b.center; c.y = iso.pivot.position.y;
+        iso.pivot.position = c - right * (0.36f * halfW);
+        var zoom = typeof(IsoCameraController).GetField("targetSize", BindingFlags.Instance | BindingFlags.NonPublic);
+        if (zoom != null) zoom.SetValue(iso, cam.orthographicSize);
     }
 
     [MenuItem(Root + "Build Reference House (current level)")]
@@ -97,6 +135,7 @@ public static class EvaluationDemoMenu
         var kit = new HouseKit(grid);
         kit.Clear();
         kit.ReferenceTwoStorey();
+        Tidy();
         Debug.Log("Built the two-storey Dream House.");
     }
 
@@ -172,6 +211,7 @@ public static class EvaluationDemoMenu
         kit.Reference(level);
         breakIt(kit, grid);
         if (EvaluationService.Instance != null) EvaluationService.Instance.Refresh();
+        Tidy();
         OpenBrief();
     }
 
@@ -269,6 +309,7 @@ public static class EvaluationDemoMenu
         if (withoutBed)
             foreach (var f in grid.EnumerateFurniture())
                 if (f.itemName == "Bed") { grid.RemoveFurniture(f); break; }
+        Tidy();
         Debug.Log($"Built the {(withoutBed ? "bed-less" : "reference")} house for level {mission.LevelIndex}.");
     }
 }

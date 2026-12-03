@@ -115,7 +115,7 @@ public class CityBackdrop : MonoBehaviour
                 float w = lot.width - 2f * sidewalk;
                 float d = lot.height - 2f * sidewalk;
                 if (w < 2.5f || d < 2.5f) continue;
-                float h = PickHeight(rng, plotRect, lot.center);
+                float h = PickHeight(rng, plotRect, lot.center, lot);
                 float cx = lot.center.x, cz = lot.center.y;
                 // building body (slightly sunk so no gap shows above the street slab)
                 AddBox(verts, normals, uvs, tris,
@@ -212,15 +212,17 @@ public class CityBackdrop : MonoBehaviour
         else lots.Add(block);
     }
 
-    float PickHeight(System.Random rng, Rect plotRect, Vector2 at)
+    float PickHeight(System.Random rng, Rect plotRect, Vector2 at, Rect lot)
     {
         float dist = DistToRect(plotRect, at);
+        // the cap below must hold for the building's nearest edge, not its centre
+        float near = Mathf.Max(0f, dist - 0.5f * Mathf.Sqrt(lot.width * lot.width + lot.height * lot.height));
         float t = Mathf.Clamp01(dist / ringRadius);
         float h = Mathf.Lerp(minHeight, maxHeight, Mathf.Pow(t, 0.9f)) * RangeF(rng, 0.75f, 1.3f);
         if (t > 0.4f && rng.NextDouble() < landmarkChance) h *= 1.6f;
         // cap so a building between camera and plot never hides the plot floor:
         // at 30° pitch the view ray clears height 0.577*dist, keep a margin
-        h = Mathf.Min(h, Mathf.Max(storey, 0.55f * dist));
+        h = Mathf.Min(h, Mathf.Max(storey, 0.55f * dist), Mathf.Max(storey, 0.5f * near + 2f));
         return Mathf.Clamp(Mathf.Round(h / storey) * storey, storey, 20f);
     }
 
