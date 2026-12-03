@@ -81,7 +81,7 @@ public class DemoDirector : MonoBehaviour
             "A wall at the top of the stairs: the upstairs rooms are unreachable.",
             (k, g) => { k.Clear(); k.ReferenceTwoStorey(); k.Solid(7, 3, 1, 1); });
         Add("Problem 6 / Stairs for a client who can't climb", 1,
-            "This client uses a wheelchair: the staircase breaks an accessibility must-have.",
+            "This client wants everything on one level: the staircase breaks a must-have.",
             (k, g) => g.PlaceStair(2, 3, 0, 0));
         Add("Problem 7 / Bedrooms without windows", 2,
             "Bedroom windows bricked up: brightness 0 (Inspect). A wish, not a must-have: accepted, but a lower score.",
