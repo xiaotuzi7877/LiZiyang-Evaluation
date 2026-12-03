@@ -197,7 +197,7 @@ public class VRModeManager : MonoBehaviour
         while (!Simulated && Time.unscaledTime < giveUp && xrCam.transform.localPosition.sqrMagnitude < 0.04f)
             yield return null;
         yield return new WaitForSecondsRealtime(0.4f); // let the pose settle
-        if (tabletop) Recenter();
+        if (tabletop) Recenter(true);
         PlacePanel(true);
     }
 
@@ -267,12 +267,26 @@ public class VRModeManager : MonoBehaviour
     }
 
     /// <summary>Put the model straight in front of the player at table height.</summary>
-    void Recenter()
+    void Recenter() => Recenter(false);
+
+    /// <summary>Recording demo: turn the rig about the head so the player faces world +Z,
+    /// the plot's axis (the house front). Everything after that is placed along the plot's
+    /// axes, never along wherever the head happens to point.</summary>
+    void AlignFacing()
+    {
+        float headYaw = xrCam.transform.eulerAngles.y;
+        rig.RotateAround(xrCam.transform.position, Vector3.up, -headYaw);
+    }
+
+    void Recenter(bool alignFacing)
     {
         SyncPivotToLevel();
         SetScale(scale);
+        // demo: views are laid out along the plot's axes (the head's yaw made every Next / Fix
+        // swing the model toward the panel the player was looking at, a little further each time)
+        if (DemoDirector.Running && alignFacing) AlignFacing();
         float headYaw = xrCam.transform.eulerAngles.y;
-        Vector3 fwd = Quaternion.Euler(0f, headYaw, 0f) * Vector3.forward;
+        Vector3 fwd = DemoDirector.Running ? Vector3.forward : Quaternion.Euler(0f, headYaw, 0f) * Vector3.forward;
         // the table top sits a fixed distance below the eyes, whatever height the headset
         // reports (floor or device tracking origin, sitting or standing)
         float eyeAboveRig = xrCam.transform.position.y - rig.position.y;
@@ -311,6 +325,7 @@ public class VRModeManager : MonoBehaviour
     {
         if (panelRt == null) return;
         HeadInRig(out float yaw, out Vector3 head);
+        if (DemoDirector.Running) yaw = -rig.eulerAngles.y; // demo: fixed along the plot's axes, not the head
         var pos = PanelSpot(yaw, head);
         var rot = PanelRot(yaw);
         float k = snap ? 1f : 1f - Mathf.Exp(-3f * Time.unscaledDeltaTime);
@@ -320,7 +335,7 @@ public class VRModeManager : MonoBehaviour
 
     void LateUpdate()
     {
-        if (panelRt == null) return;
+        if (panelRt == null || DemoDirector.Running) return; // demo: the panel stays put
         // tag-along: when the player has turned well away from the panel, it slides back into view
         HeadInRig(out float yaw, out Vector3 head);
         var toPanel = panelRt.localPosition - head; toPanel.y = 0f;
@@ -381,7 +396,7 @@ public class VRModeManager : MonoBehaviour
             // grip skips the tour, either stick left/right switches the view, stick click recenters.
             if (!tabletop) return;
             SyncPivotToLevel();
-            if (rightStickClick.WasPressedThisFrame() || catalogToggle.WasPressedThisFrame()) Recenter();
+            if (rightStickClick.WasPressedThisFrame() || catalogToggle.WasPressedThisFrame()) Recenter(true); // face the house again
             float sx = rightStick.ReadValue<Vector2>().x;
             float lx = leftStick.ReadValue<Vector2>().x;
             float flick = Mathf.Abs(sx) > Mathf.Abs(lx) ? sx : lx;

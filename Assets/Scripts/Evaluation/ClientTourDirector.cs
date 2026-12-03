@@ -152,7 +152,7 @@ public class ClientTourDirector : MonoBehaviour
         var cfg = EvaluationConfig.Active;
         npc = ClientNPC.Spawn(World(space.SpawnLocal), new Color(0.85f, 0.45f, 0.30f));
         npc.Say("Let's see my new home!", ClientNPC.Mood.Curious, 2.8f);
-        yield return new WaitForSeconds(2.2f); // the camera glides in first: let the opening line be seen
+        yield return Pause(2.2f); // the camera glides in first: let the opening line be seen
 
         // rooms to visit: typed, reachable rooms, nearest first
         var visit = new List<SpaceRoom>();
@@ -193,22 +193,22 @@ public class ClientTourDirector : MonoBehaviour
             if (flags.lovesRoom)
             {
                 // flag "I love this room!": lingers and strolls to the far side of the room to take it in
-                yield return new WaitForSeconds(0.9f);
+                yield return Pause(0.9f);
                 if (FarSpot(space, room, out var far)) yield return WalkTo(far);
                 npc.LookAt(null); // back to the player, beaming
-                yield return new WaitForSeconds(1.8f);
+                yield return Pause(1.8f);
             }
             else if (flags.tooDark)
             {
                 // flag "too dark": doesn't stay; hurries on to the next room
-                yield return new WaitForSeconds(0.8f);
+                yield return Pause(0.8f);
                 npc.Agent.speed = WalkSpeed * 1.7f;
             }
             else
             {
-                yield return new WaitForSeconds(0.7f);
+                yield return Pause(0.7f);
                 npc.LookAt(null); // turns back to the player
-                yield return new WaitForSeconds(1.0f);
+                yield return Pause(1.0f);
             }
             npc.LookAt(null);
         }
@@ -223,7 +223,7 @@ public class ClientTourDirector : MonoBehaviour
                 yield return WalkTo(World(space.CellCenterLocal(bad.piece.level, bad.entry)));
             npc.Say("I can't get upstairs!", ClientNPC.Mood.Upset, 2f);
             if (FeedbackFX.I != null) FeedbackFX.I.Invalid(npc.transform.position);
-            yield return new WaitForSeconds(2f);
+            yield return Pause(2f);
         }
         var sleep = res.requirements.Find(r => r.kind == RuleKind.RoomCount && r.id == "rooms.bedroom" && !r.pass);
         if (sleep != null)
@@ -234,12 +234,12 @@ public class ClientTourDirector : MonoBehaviour
             {
                 yield return WalkTo(visited[i]);
                 npc.LookAt(npc.transform.position + Quaternion.Euler(0, n == 0 ? 60f : -60f, 0) * npc.transform.forward * 2f); // glances around
-                yield return new WaitForSeconds(0.7f);
+                yield return Pause(0.7f);
                 npc.LookAt(null);
             }
             npc.Say("Where would I sleep?", ClientNPC.Mood.Upset, 2f);
             if (FeedbackFX.I != null) FeedbackFX.I.Invalid(npc.transform.position);
-            yield return new WaitForSeconds(2f);
+            yield return Pause(2f);
         }
         else
         {
@@ -247,7 +247,7 @@ public class ClientTourDirector : MonoBehaviour
             if (missing != null && missing.kind != RuleKind.StairsConnect)
             {
                 npc.Say(Short(missing), ClientNPC.Mood.Upset, 2.2f);
-                yield return new WaitForSeconds(2.2f);
+                yield return Pause(2.2f);
             }
         }
 
@@ -259,11 +259,12 @@ public class ClientTourDirector : MonoBehaviour
         else
             npc.Say("Not quite what we asked for...", ClientNPC.Mood.Upset, 2.6f, 1.5f);
         if (FeedbackFX.I != null) FeedbackFX.I.Chime(npc.transform.position, res.passed ? 1.5f : 0.6f);
-        yield return new WaitForSeconds(2.6f);
+        yield return Pause(2.6f);
         Finish();
     }
 
-    const float WalkSpeed = 1.6f;
+    static float WalkSpeed => DemoDirector.Running ? 3.2f : 1.6f; // recording demo: a brisker tour
+    static WaitForSeconds Pause(float s) => new WaitForSeconds(DemoDirector.Running ? s * 0.7f : s);
 
     /// <summary>The client's per-room flags. Each one has a visible cue (bubble,
     /// face, particles, sound) and changes how the client moves through the house.</summary>
@@ -307,7 +308,9 @@ public class ClientTourDirector : MonoBehaviour
         Vector3 last = npc.transform.position;
         while (Time.time - t0 < 14f)
         {
-            if (!agent.pathPending && agent.remainingDistance <= agent.stoppingDistance + 0.05f) break;
+            // the agent settles a little short of the sampled point (its radius): close enough counts,
+            // or every leg ended on the 2.5 s "stuck" timeout below
+            if (!agent.pathPending && agent.remainingDistance <= agent.stoppingDistance + 0.25f) break;
             if ((npc.transform.position - last).sqrMagnitude > 0.01f) { last = npc.transform.position; lastMove = Time.time; }
             if (Time.time - lastMove > 2.5f) break; // stuck: move on
             yield return null;

@@ -40,8 +40,9 @@ public class ClientNPC : MonoBehaviour
         agent.agentTypeID = HouseNavMesh.AgentTypeId;
         agent.radius = HouseNavMesh.AgentRadius;
         agent.height = HouseNavMesh.AgentHeight;
-        agent.speed = 1.6f;
+        agent.speed = DemoDirector.Running ? 3.2f : 1.6f; // recording demo: a brisker tour
         agent.angularSpeed = 540f;
+        if (DemoDirector.Running) agent.acceleration = 24f; // reaches the brisker pace at once
         agent.acceleration = 8f;
         agent.stoppingDistance = 0.15f;
         agent.autoBraking = true;

@@ -143,6 +143,12 @@ public class DemoDirector : MonoBehaviour
         titleText.text = $"<color=#E8B86A>DEMO {index + 1}/{steps.Count}</color>   {s.title}";
         hintText.text = s.hint;
         fixButton.interactable = s.fix != null;
+        StartCoroutine(FocusNextFrame());
+    }
+
+    IEnumerator FocusNextFrame()
+    {
+        yield return null; // the old house's pieces are destroyed at the end of the frame
         FocusHeadset();
     }
 
