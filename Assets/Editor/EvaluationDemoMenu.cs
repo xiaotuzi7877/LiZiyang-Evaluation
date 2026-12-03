@@ -14,13 +14,11 @@ public static class EvaluationDemoMenu
 
     [MenuItem(Root + "Start Level 1 (First Client)")] static void Start1() => StartLevel(1);
     [MenuItem(Root + "Start Level 2 (Growing Family)")] static void Start2() => StartLevel(2);
-    [MenuItem(Root + "Start Level 3 (Sunlit Living)")] static void Start3() => StartLevel(3);
     [MenuItem(Root + "Start Level 7 (Family Reunion)")] static void Start7() => StartLevel(7);
     [MenuItem(Root + "Start Level 4 (Dream House)")] static void Start4() => StartLevel(4);
 
     [MenuItem(Root + "Start Level 1 (First Client)", true)]
     [MenuItem(Root + "Start Level 2 (Growing Family)", true)]
-    [MenuItem(Root + "Start Level 3 (Sunlit Living)", true)]
     [MenuItem(Root + "Start Level 7 (Family Reunion)", true)]
     [MenuItem(Root + "Start Level 4 (Dream House)", true)]
     [MenuItem(Root + "Build Two-Storey Dream House (level 4)", true)]
