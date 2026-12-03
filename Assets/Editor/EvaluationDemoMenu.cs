@@ -33,6 +33,15 @@ public static class EvaluationDemoMenu
     [MenuItem(Root + "Dialog: Back to build", true)]
     [MenuItem(Root + "Dialog: Collect & next", true)]
     [MenuItem(Root + "Dialog: Cancel", true)]
+    [MenuItem(Root + "Problems/1 No bedroom (level 1)", true)]
+    [MenuItem(Root + "Problems/2 Bedroom too small (level 1)", true)]
+    [MenuItem(Root + "Problems/3 Kitchen not connected to dining (level 2)", true)]
+    [MenuItem(Root + "Problems/4 No bathroom (level 1)", true)]
+    [MenuItem(Root + "Problems/5 Can't get upstairs (level 4)", true)]
+    [MenuItem(Root + "Problems/6 Stairs for a client who can't climb (level 1)", true)]
+    [MenuItem(Root + "Problems/7 Bedrooms without windows (level 2)", true)]
+    [MenuItem(Root + "Problems/8 Over budget (level 1)", true)]
+    [MenuItem(Root + "Reset First-Time Tips", true)]
     [MenuItem(Root + "Start Workshop (default challenge)", true)]
     [MenuItem(Root + "Start Free Mode", true)]
     static bool Playing() => Application.isPlaying;
@@ -87,6 +96,81 @@ public static class EvaluationDemoMenu
         kit.Clear();
         kit.ReferenceTwoStorey();
         Debug.Log("Built the two-storey Dream House.");
+    }
+
+    // ---- problem scenarios: the level's passing reference house with exactly one thing broken,
+    //      built through the same GridSystem calls a player's tools use (for recording the error catches)
+
+    [MenuItem(Root + "Problems/1 No bedroom (level 1)")]
+    static void P1() => Scenario(1, (kit, g) => RemoveItems(g, "Bed"));
+
+    [MenuItem(Root + "Problems/2 Bedroom too small (level 1)")]
+    static void P2() => Scenario(1, (kit, g) =>
+    {
+        // a wall across the bedroom (x 5-7) leaves it 2 x 3 = 6 m²; a door keeps the bathroom reachable
+        kit.Door(7, 2, 1); kit.Solid(7, 3, 1); kit.Solid(7, 4, 1);
+    });
+
+    [MenuItem(Root + "Problems/3 Kitchen not connected to dining (level 2)")]
+    static void P3() => Scenario(2, (kit, g) =>
+    {
+        kit.Solid(5, 2, 1);   // the kitchen-dining door becomes a wall
+        kit.Door(7, 5, 0);    // the dining room is still reached, through the bedroom behind it
+    });
+
+    [MenuItem(Root + "Problems/4 No bathroom (level 1)")]
+    static void P4() => Scenario(1, (kit, g) => RemoveItems(g, "Toilet", "Bathtub"));
+
+    [MenuItem(Root + "Problems/5 Can't get upstairs (level 4)")]
+    static void P5() => Scenario(4, (kit, g) =>
+    {
+        kit.Clear();
+        kit.ReferenceTwoStorey();
+        kit.Solid(7, 3, 1, 1); // a wall upstairs at the top of the stairs: the client can't get up
+    });
+
+    [MenuItem(Root + "Problems/6 Stairs for a client who can't climb (level 1)")]
+    static void P6() => Scenario(1, (kit, g) =>
+    {
+        if (g.PlaceStair(2, 3, 0, 0) == null) Debug.LogWarning("Could not place the staircase.");
+    });
+
+    [MenuItem(Root + "Problems/7 Bedrooms without windows (level 2)")]
+    static void P7() => Scenario(2, (kit, g) => { kit.Solid(3, 8, 0); kit.Solid(6, 8, 0); });
+
+    [MenuItem(Root + "Problems/8 Over budget (level 1)")]
+    static void P8() => Scenario(1, (kit, g) =>
+    {
+        var mission = Object.FindAnyObjectByType<MissionManager>();
+        int budget = mission != null && mission.Current != null ? mission.Current.budget : 0;
+        // an annex of extra rooms behind the house (roofed) until the money runs out
+        for (int i = 0; i < 20 && budget > 0 && g.ComputeTotalCost() < budget; i++)
+            kit.Room(2 + (i % 5) * 3, 6 + (i / 5) * 3, 3, 3);
+        kit.Roof(0);
+        Debug.Log($"Cost {g.ComputeTotalCost():N0} of {budget:N0}.");
+    });
+
+    static void RemoveItems(GridSystem g, params string[] names)
+    {
+        var doomed = new System.Collections.Generic.List<FurniturePiece>();
+        foreach (var f in g.EnumerateFurniture())
+            if (System.Array.IndexOf(names, f.itemName) >= 0) doomed.Add(f);
+        foreach (var f in doomed) g.RemoveFurniture(f);
+    }
+
+    /// <summary>Start the level (its save loads at once), build its reference house over it,
+    /// break it, open the brief.</summary>
+    static void Scenario(int level, System.Action<HouseKit, GridSystem> breakIt)
+    {
+        StartLevel(level);
+        var grid = Object.FindAnyObjectByType<GridSystem>();
+        if (grid == null) return;
+        var kit = new HouseKit(grid);
+        kit.Clear();
+        kit.Reference(level);
+        breakIt(kit, grid);
+        if (EvaluationService.Instance != null) EvaluationService.Instance.Refresh();
+        OpenBrief();
     }
 
     /// <summary>Show the five first-time tips again (they are stored in PlayerPrefs).</summary>
