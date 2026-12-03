@@ -243,6 +243,26 @@ public static class EvaluationDemoMenu
         return !Application.isPlaying; // takes effect on the next Play
     }
 
+    const string SimItem = Root + "Simulate Headset View (no headset needed)";
+
+    /// <summary>Check the VR layout without a headset: the next Play runs the VR front end
+    /// with a still camera at standing height (the controllers do nothing).</summary>
+    [MenuItem(SimItem)]
+    static void ToggleSimulate()
+    {
+        bool on = PlayerPrefs.GetInt(VRModeManager.SimulateKey, 0) == 0;
+        PlayerPrefs.SetInt(VRModeManager.SimulateKey, on ? 1 : 0);
+        PlayerPrefs.Save();
+        Debug.Log(on ? "Next Play shows the headset layout (simulated)." : "Simulated headset view off.");
+    }
+
+    [MenuItem(SimItem, true)]
+    static bool ToggleSimulateCheck()
+    {
+        Menu.SetChecked(SimItem, PlayerPrefs.GetInt(VRModeManager.SimulateKey, 0) == 1);
+        return !Application.isPlaying;
+    }
+
     /// <summary>Show the five first-time tips again (they are stored in PlayerPrefs).</summary>
     [MenuItem(Root + "Reset First-Time Tips")]
     static void ResetTips()

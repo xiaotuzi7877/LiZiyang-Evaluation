@@ -32,6 +32,11 @@ public class VRModeManager : MonoBehaviour
     public static VRModeManager Instance { get; private set; }
     public static bool Active => Instance != null && Instance.isActiveAndEnabled;
 
+    /// <summary>Recording branch: editor-only "headset view without a headset" (the VR layout
+    /// with a still camera at standing height), to check what the player will see.</summary>
+    public const string SimulateKey = "uikea.debug.simulateVR";
+    public static bool Simulated { get; private set; }
+
     [Header("Tabletop (build phase)")]
     public float startScale = 18f;
     public float minScale = 4f;
@@ -40,14 +45,15 @@ public class VRModeManager : MonoBehaviour
     public float tableHeight = 0.75f;
     [Tooltip("Horizontal distance from the head to the model centre, in player metres.")]
     public float viewDistance = 0.9f;
+    const float EyeAboveTable = 0.55f; // player metres from the eyes down to the model
     public float zoomRate = 1.2f;
     [Tooltip("Pan speed in player metres per second.")]
     public float panSpeed = 0.6f;
     public float stickDeadzone = 0.25f;
 
     [Header("UI panel (rig space, player metres)")]
-    public Vector3 uiLocalPos = new Vector3(-0.6f, 1.15f, 0.7f);
-    public float uiYaw = -40f;
+    public Vector3 uiLocalPos = new Vector3(-0.42f, 1.15f, 0.9f);
+    public float uiYaw = -25f;
     public float uiPitch = 10f;
     public float uiWidth = 1.2f;
 
@@ -85,7 +91,8 @@ public class VRModeManager : MonoBehaviour
 
         var mgr = XRGeneralSettings.Instance != null ? XRGeneralSettings.Instance.Manager : null;
         bool xrRunning = mgr != null && mgr.activeLoader != null;
-        if (!xrRunning)
+        Simulated = !xrRunning && Application.isEditor && PlayerPrefs.GetInt(SimulateKey, 0) == 1;
+        if (!xrRunning && !Simulated)
         {
             o.gameObject.SetActive(false); // desktop: keep the iso camera as the only camera
             return;
@@ -160,6 +167,27 @@ public class VRModeManager : MonoBehaviour
         scale = startScale;
         BeginTabletop();
         StartCoroutine(SetupWorldSpaceUI());
+        StartCoroutine(RecenterWhenTracked());
+    }
+
+    /// <summary>On the first frame the headset pose is not tracked yet (head at the rig
+    /// origin, facing its forward), so the first recenter put the model and the panel
+    /// wherever the play-area origin happened to face. Do it again once tracking is live.</summary>
+    IEnumerator RecenterWhenTracked()
+    {
+        if (Simulated)
+        {
+            var c = xrCam.transform;
+            float offsetY = c.parent != null && c.parent != rig ? c.parent.localPosition.y : 0f;
+            c.localPosition = new Vector3(0f, 1.6f - offsetY, 0f); // eyes 1.6 m above the rig floor
+            c.localRotation = Quaternion.Euler(25f, 0f, 0f);         // glancing down at the table
+        }
+        float giveUp = Time.unscaledTime + 4f;
+        while (!Simulated && Time.unscaledTime < giveUp && xrCam.transform.localPosition.sqrMagnitude < 0.04f)
+            yield return null;
+        yield return new WaitForSecondsRealtime(0.4f); // let the pose settle
+        if (tabletop) Recenter();
+        PlacePanel(true);
     }
 
     void OnDestroy()
@@ -200,7 +228,65 @@ public class VRModeManager : MonoBehaviour
         SetScale(scale);
         float headYaw = xrCam.transform.eulerAngles.y;
         Vector3 fwd = Quaternion.Euler(0f, headYaw, 0f) * Vector3.forward;
-        PlaceHead(pivot - fwd * (viewDistance * scale), pivot.y - tableHeight * scale);
+        // the table top sits a fixed distance below the eyes, whatever height the headset
+        // reports (floor or device tracking origin, sitting or standing)
+        float eyeAboveRig = xrCam.transform.position.y - rig.position.y;
+        float floorY = pivot.y + EyeAboveTable * scale - eyeAboveRig;
+        if (eyeAboveRig < 0.3f * scale) floorY = pivot.y - tableHeight * scale; // not tracked yet
+        PlaceHead(pivot - fwd * (viewDistance * scale), floorY);
+        PlacePanel(true);
+    }
+
+    // ---------------------------------------------------------------- panel placement
+
+    RectTransform panelRt;
+    bool panelFollowing, lastMenuPhase = true;
+
+    /// <summary>Head yaw and position in rig space (the panel lives in rig space).</summary>
+    void HeadInRig(out float yaw, out Vector3 pos)
+    {
+        var local = Quaternion.Inverse(rig.rotation) * xrCam.transform.rotation;
+        yaw = local.eulerAngles.y;
+        pos = rig.InverseTransformPoint(xrCam.transform.position); // through the Camera Offset
+    }
+
+    // before a level starts the panel is the main menu: straight ahead, nothing else to see
+    bool MenuPhase => bm == null || !bm.SessionStarted;
+
+    Vector3 PanelSpot(float yaw, Vector3 head) =>
+        new Vector3(head.x, 0f, head.z)
+        + Quaternion.Euler(0f, yaw, 0f) * (MenuPhase ? new Vector3(0f, 0f, 1.2f) : new Vector3(uiLocalPos.x, 0f, uiLocalPos.z))
+        + Vector3.up * (MenuPhase ? head.y - 0.1f : Mathf.Max(0.9f, head.y - 0.2f)); // above the model, which sits 0.55 m below the eyes
+
+    Quaternion PanelRot(float yaw) => MenuPhase ? Quaternion.Euler(0f, yaw, 0f) : Quaternion.Euler(uiPitch, yaw + uiYaw, 0f);
+
+    /// <summary>Front-left of where the player is looking (not of the play-area origin).
+    /// <paramref name="snap"/>: jump there; otherwise glide (used when it is left behind).</summary>
+    void PlacePanel(bool snap)
+    {
+        if (panelRt == null) return;
+        HeadInRig(out float yaw, out Vector3 head);
+        var pos = PanelSpot(yaw, head);
+        var rot = PanelRot(yaw);
+        float k = snap ? 1f : 1f - Mathf.Exp(-3f * Time.unscaledDeltaTime);
+        panelRt.localPosition = Vector3.Lerp(panelRt.localPosition, pos, k);
+        panelRt.localRotation = Quaternion.Slerp(panelRt.localRotation, rot, k);
+    }
+
+    void LateUpdate()
+    {
+        if (panelRt == null) return;
+        // tag-along: when the player has turned well away from the panel, it slides back into view
+        HeadInRig(out float yaw, out Vector3 head);
+        var toPanel = panelRt.localPosition - head; toPanel.y = 0f;
+        float off = Mathf.Abs(Mathf.DeltaAngle(yaw, Mathf.Atan2(toPanel.x, toPanel.z) * Mathf.Rad2Deg));
+        if (off > 75f) panelFollowing = true;
+        if (MenuPhase != lastMenuPhase) { lastMenuPhase = MenuPhase; panelFollowing = true; } // menu -> level: glide aside
+        if (panelFollowing)
+        {
+            PlacePanel(false);
+            if (Vector3.Distance(panelRt.localPosition, PanelSpot(yaw, head)) < 0.03f) panelFollowing = false;
+        }
     }
 
     /// <summary>Move the rig so the head lands above <paramref name="headXZ"/> and the
@@ -335,6 +421,8 @@ public class VRModeManager : MonoBehaviour
             rt.localScale = Vector3.one * (uiWidth / 1600f);
             rt.localPosition = uiLocalPos;
             rt.localRotation = Quaternion.Euler(uiPitch, uiYaw, 0f);
+            panelRt = rt;
+            PlacePanel(true);
             if (canvasGo.GetComponent<TrackedDeviceGraphicRaycaster>() == null)
                 canvasGo.AddComponent<TrackedDeviceGraphicRaycaster>();
 
