@@ -814,6 +814,8 @@ public class BuildManager : MonoBehaviour
             grid.SetGridLinesHeight(gridLineY);
         }
 
+        if (DemoDirector.Running) { HideGhost(); HideStairGhost(); HideRoofGhost(); return; } // recording demo: nothing is built
+
         // --- unified pointer: mouse in editor, single-finger touch on device.
         // A touch must also count on its release frame (isPressed is already false
         // then) — otherwise taps and drag-commits are invisible on touchscreens. ---

@@ -221,6 +221,9 @@ public class VRModeManager : MonoBehaviour
     /// <summary>The rig root (feet) — WalkController exposes this as the walker.</summary>
     public Transform RigTransform => rig;
 
+    /// <summary>Recording demo: bring the model and the panel back in front of the player.</summary>
+    public void RecenterModel() { if (tabletop) Recenter(); }
+
     /// <summary>Put the model straight in front of the player at table height.</summary>
     void Recenter()
     {
@@ -256,7 +259,7 @@ public class VRModeManager : MonoBehaviour
     Vector3 PanelSpot(float yaw, Vector3 head) =>
         new Vector3(head.x, 0f, head.z)
         + Quaternion.Euler(0f, yaw, 0f) * (MenuPhase ? new Vector3(0f, 0f, 1.2f) : new Vector3(uiLocalPos.x, 0f, uiLocalPos.z))
-        + Vector3.up * (MenuPhase ? head.y - 0.1f : Mathf.Max(0.9f, head.y - 0.2f)); // above the model, which sits 0.55 m below the eyes
+        + Vector3.up * (MenuPhase ? head.y - 0.1f : Mathf.Max(0.9f, head.y - (DemoDirector.Running ? 0.08f : 0.2f))); // above the model, which sits 0.55 m below the eyes
 
     Quaternion PanelRot(float yaw) => MenuPhase ? Quaternion.Euler(0f, yaw, 0f) : Quaternion.Euler(uiPitch, yaw + uiYaw, 0f);
 
@@ -323,6 +326,13 @@ public class VRModeManager : MonoBehaviour
     void Update()
     {
         if (GameUI.InteriorModalOpen) return;
+        if (DemoDirector.Running)
+        {
+            // recording demo: a fixed view of the model. Right trigger clicks buttons and
+            // inspects rooms, right grip skips the tour, right stick click recenters; nothing else.
+            if (tabletop) { SyncPivotToLevel(); if (rightStickClick.WasPressedThisFrame()) Recenter(); }
+            return;
+        }
         if (menu.WasPressedThisFrame() && walk != null && (bm == null || bm.SessionStarted))
             walk.Toggle(); // WalkController calls back into BeginWalk / BeginTabletop
 

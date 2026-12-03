@@ -159,6 +159,16 @@ public class RoomOverlay : MonoBehaviour
         }
         // I (desktop) or the left trigger (headset: aim with the right controller)
         bool inspectNow = (kb != null && kb.iKey.wasPressedThisFrame) || (vr && vrInspect.WasPressedThisFrame());
+        if (DemoDirector.Running && !inspectNow) // recording demo: click (or right trigger) a room
+        {
+            if (vr) inspectNow = VRModeManager.Instance.TryGetBuildPointer(out _, out _, out bool down, out _, out _, out bool overUI) && down && !overUI;
+            else
+            {
+                var m = Mouse.current; var es = UnityEngine.EventSystems.EventSystem.current;
+                inspectNow = m != null && m.leftButton.wasPressedThisFrame && (es == null || !es.IsPointerOverGameObject());
+            }
+            if (inspectNow && RoomUnderPointer(res, level) == null && cardRoom < 0) inspectNow = false; // empty ground: ignore
+        }
         if (inspectNow)
         {
             var room = RoomUnderPointer(res, level);
@@ -205,6 +215,19 @@ public class RoomOverlay : MonoBehaviour
         var sr = EvaluationService.Instance.Space.RoomAt(level, Mathf.FloorToInt(local.x / grid.cellSize), Mathf.FloorToInt(local.z / grid.cellSize));
         if (sr == null) return null;
         return res.rooms.Find(r => r.id == sr.id && r.level == level);
+    }
+
+    /// <summary>Recording demo: open the card of the next room on this storey.</summary>
+    public void InspectNext(int level)
+    {
+        var res = EvaluationService.Instance != null ? EvaluationService.Instance.Live : null;
+        if (res == null) return;
+        var rooms = res.rooms.FindAll(r => r.level == level);
+        if (rooms.Count == 0) return;
+        int at = rooms.FindIndex(r => r.id == cardRoom);
+        var room = rooms[(at + 1) % rooms.Count];
+        ShowCard(room);
+        Click(room, 1.4f);
     }
 
     void ShowCard(RoomReport room)
@@ -259,6 +282,15 @@ public class RoomOverlay : MonoBehaviour
         var t = cardCanvas.transform;
         t.position = cardWorld;
         t.rotation = cam.transform.rotation;
+        if (DemoDirector.Running)
+        {
+            // recording demo: the panel hangs front-left, so the card goes front-right, beside the
+            // model rather than over the panel, facing the player
+            var fwd = Vector3.ProjectOnPlane(cam.transform.forward, Vector3.up).normalized;
+            var right = Vector3.Cross(Vector3.up, fwd);
+            t.position = cam.transform.position + (fwd * 0.85f + right * 0.45f + Vector3.down * 0.42f) * rigScale;
+            t.rotation = Quaternion.LookRotation(t.position - cam.transform.position, Vector3.up);
+        }
         t.localScale = Vector3.one * (0.0009f * rigScale); // 420 px reads as about 0.38 m in the headset
     }
 
@@ -283,8 +315,8 @@ public class RoomOverlay : MonoBehaviour
         go.transform.SetParent(canvasGo.transform, false);
         card = (RectTransform)go.transform;
         card.anchorMin = card.anchorMax = card.pivot = new Vector2(1, 0);
-        card.anchoredPosition = new Vector2(-20, 90);
-        go.AddComponent<Image>().color = new Color(0.17f, 0.15f, 0.13f, 0.94f);
+        card.anchoredPosition = new Vector2(-20, DemoDirector.Running ? 180 : 90); // recording demo: above the demo bar
+        go.AddComponent<Image>().color = new Color(0.17f, 0.15f, 0.13f, DemoDirector.Running ? 0.98f : 0.94f);
         var tgo = new GameObject("Text", typeof(RectTransform));
         tgo.transform.SetParent(card, false);
         var rt = (RectTransform)tgo.transform;
