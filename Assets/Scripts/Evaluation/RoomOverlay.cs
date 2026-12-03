@@ -138,15 +138,26 @@ public class RoomOverlay : MonoBehaviour
 
     RectTransform card;
     TextMeshProUGUI cardText;
+    Canvas cardCanvas;
     int cardRoom = -1;
+    Vector3 cardWorld;
+    static InputAction vrInspect;
 
     void UpdateInspect(CommissionResult res, int level)
     {
         var kb = Keyboard.current;
-        if (kb == null || res == null || GameUI.StudioOpen) { HideCard(); return; }
-        if (kb.iKey.wasPressedThisFrame)
+        bool vr = VRModeManager.Active;
+        if ((kb == null && !vr) || res == null || GameUI.StudioOpen) { HideCard(); return; }
+        if (vr && vrInspect == null)
         {
-            var room = RoomUnderMouse(res, level);
+            vrInspect = new InputAction(type: InputActionType.Button, binding: "<XRController>{LeftHand}/{TriggerButton}");
+            vrInspect.Enable();
+        }
+        // I (desktop) or the left trigger (headset: aim with the right controller)
+        bool inspectNow = (kb != null && kb.iKey.wasPressedThisFrame) || (vr && vrInspect.WasPressedThisFrame());
+        if (inspectNow)
+        {
+            var room = RoomUnderPointer(res, level);
             if (room == null || room.id == cardRoom)
             {
                 if (cardRoom >= 0) Click(null, 0.9f); // closing the open card
@@ -156,7 +167,8 @@ public class RoomOverlay : MonoBehaviour
             ShowCard(room);
             Click(room, 1.4f);
         }
-        if (kb.escapeKey.wasPressedThisFrame && cardRoom >= 0) { Click(null, 0.9f); HideCard(); }
+        if (kb != null && kb.escapeKey.wasPressedThisFrame && cardRoom >= 0) { Click(null, 0.9f); HideCard(); }
+        if (vr && cardRoom >= 0) PlaceCardInWorld();
     }
 
     /// <summary>Confirmation sound for the inspect card, heard from the room when there is one.</summary>
@@ -169,11 +181,20 @@ public class RoomOverlay : MonoBehaviour
         FeedbackFX.I.Chime(at, pitch);
     }
 
-    RoomReport RoomUnderMouse(CommissionResult res, int level)
+    RoomReport RoomUnderPointer(CommissionResult res, int level)
     {
-        var cam = Camera.main; var mouse = Mouse.current;
-        if (cam == null || mouse == null || grid == null || EvaluationService.Instance?.Space == null) return null;
-        var ray = cam.ScreenPointToRay(mouse.position.ReadValue());
+        if (grid == null || EvaluationService.Instance?.Space == null) return null;
+        Ray ray;
+        if (VRModeManager.Active)
+        {
+            if (!VRModeManager.Instance.TryGetBuildPointer(out ray, out _, out _, out _, out _, out _)) return null;
+        }
+        else
+        {
+            var cam = Camera.main; var mouse = Mouse.current;
+            if (cam == null || mouse == null) return null;
+            ray = cam.ScreenPointToRay(mouse.position.ReadValue());
+        }
         var plane = new Plane(grid.transform.up, grid.transform.TransformPoint(new Vector3(0, grid.LevelBaseY(level), 0)));
         if (!plane.Raycast(ray, out float d)) return null;
         var local = grid.transform.InverseTransformPoint(ray.GetPoint(d));
@@ -201,12 +222,40 @@ public class RoomOverlay : MonoBehaviour
         sb.Append(L("Noise", a.noise, "  (low = quiet)"));
         if (a.style >= 0) sb.Append(L("Style match", a.style)); else sb.Append("Style match<pos=62%>no preference\n");
         if (room.issues.Count > 0) sb.Append("\n<color=#F08070>").Append(string.Join("\n", room.issues)).Append("</color>");
-        sb.Append("\n<size=13><color=#A89C8C>I on another room to switch, Esc to close</color></size>");
+        sb.Append(VRModeManager.Active
+            ? "\n<size=13><color=#A89C8C>Left trigger on another room to switch, on the same room to close</color></size>"
+            : "\n<size=13><color=#A89C8C>I on another room to switch, Esc to close</color></size>");
         cardText.text = sb.ToString();
         const float cardWidth = 420f;
         float textH = cardText.GetPreferredValues(cardText.text, cardWidth - 32f, 0f).y; // measure at the final width
         card.sizeDelta = new Vector2(cardWidth, Mathf.Min(textH + 30f, 560f));
+        cardWorld = EvaluationService.Instance.WorldOf(room.level, room.heart) + Vector3.up * (grid.wallHeight + 3f);
         card.gameObject.SetActive(true);
+        if (VRModeManager.Active) PlaceCardInWorld();
+    }
+
+    /// <summary>Headset: the card floats above its room, facing the player, at a readable size
+    /// whatever the tabletop zoom (the rig scale).</summary>
+    void PlaceCardInWorld()
+    {
+        var cam = Camera.main;
+        if (cam == null || cardCanvas == null) return;
+        if (cardCanvas.renderMode != RenderMode.WorldSpace)
+        {
+            cardCanvas.renderMode = RenderMode.WorldSpace;
+            cardCanvas.worldCamera = cam;
+            var scaler = cardCanvas.GetComponent<CanvasScaler>();
+            if (scaler != null) scaler.enabled = false;
+            var crt = (RectTransform)cardCanvas.transform;
+            crt.sizeDelta = new Vector2(440f, 600f);
+            card.anchorMin = card.anchorMax = card.pivot = new Vector2(0.5f, 0f);
+            card.anchoredPosition = new Vector2(0f, 300f); // bottom of the card at the canvas origin (above the room)
+        }
+        float rigScale = Mathf.Max(0.01f, cam.transform.lossyScale.x);
+        var t = cardCanvas.transform;
+        t.position = cardWorld;
+        t.rotation = cam.transform.rotation;
+        t.localScale = Vector3.one * (0.0009f * rigScale); // 420 px reads as about 0.38 m in the headset
     }
 
     void HideCard()
@@ -222,6 +271,7 @@ public class RoomOverlay : MonoBehaviour
         var canvas = canvasGo.AddComponent<Canvas>();
         canvas.renderMode = RenderMode.ScreenSpaceOverlay;
         canvas.sortingOrder = 55;
+        cardCanvas = canvas;
         var scaler = canvasGo.AddComponent<CanvasScaler>();
         scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
         scaler.referenceResolution = new Vector2(1280, 720);

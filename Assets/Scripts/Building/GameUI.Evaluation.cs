@@ -232,7 +232,7 @@ public partial class GameUI
         var director = ClientTourDirector.Ensure();
         if (director.CanPlay(submitted))
         {
-            ShowToast("The client is looking around. Esc to skip.");
+            ShowToast(VRModeManager.Active ? "The client is looking around. Right grip to skip." : "The client is looking around. Esc to skip.");
             director.Play(submitted, mission.Current, ShowSubmissionReport);
             if (ClientTourDirector.Active)
                 Tip(4, "The client walks through and reacts room by room. Esc skips; the report can replay the tour.",

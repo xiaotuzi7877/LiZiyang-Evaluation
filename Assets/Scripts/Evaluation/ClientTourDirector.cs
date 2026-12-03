@@ -48,7 +48,7 @@ public class ClientTourDirector : MonoBehaviour
     /// short camera tour) and a NavMesh that bakes.</summary>
     public bool CanPlay(CommissionResult res)
     {
-        if (res == null || VRModeManager.Active) return false;
+        if (res == null) return false; // VR too: the client walks through the tabletop model
         grid = FindAnyObjectByType<GridSystem>();
         return grid != null && Camera.main != null;
     }
@@ -64,7 +64,7 @@ public class ClientTourDirector : MonoBehaviour
         var space = new SpaceAnalysis(grid, EvaluationConfig.Active, brief != null ? brief.styleTags : null);
         if (!HouseNavMesh.Build(space)) { Finish(); return; }
         if (iso != null && iso.pivot != null) pivotBefore = iso.pivot.position;
-        TakeCamera();
+        if (!VRModeManager.Active) TakeCamera(); // never move the headset camera
         levelBefore = bm != null ? bm.currentLevel : 0;
         if (GameUI.Instance != null) GameUI.Instance.SetHudHidden(true);
         if (bm != null) bm.SnapReveal();
@@ -78,11 +78,22 @@ public class ClientTourDirector : MonoBehaviour
 
     public void Skip() { if (running) { Skipped = true; Finish(); } }
 
+    static InputAction vrSkip;
+
     void Update()
     {
         if (!running) return;
         var kb = Keyboard.current;
         if (kb != null && kb.escapeKey.wasPressedThisFrame) Skip();
+        if (VRModeManager.Active)
+        {
+            if (vrSkip == null)
+            {
+                vrSkip = new InputAction(type: InputActionType.Button, binding: "<XRController>{RightHand}/{GripButton}");
+                vrSkip.Enable();
+            }
+            if (vrSkip.WasPressedThisFrame()) Skip(); // right grip skips in the headset
+        }
     }
 
     // ---- follow camera: a steep perspective view so the client is visible inside rooms

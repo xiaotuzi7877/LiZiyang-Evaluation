@@ -46,8 +46,8 @@ public class VRModeManager : MonoBehaviour
     public float stickDeadzone = 0.25f;
 
     [Header("UI panel (rig space, player metres)")]
-    public Vector3 uiLocalPos = new Vector3(-0.75f, 1.15f, 0.55f);
-    public float uiYaw = -45f;
+    public Vector3 uiLocalPos = new Vector3(-0.6f, 1.15f, 0.7f);
+    public float uiYaw = -40f;
     public float uiPitch = 10f;
     public float uiWidth = 1.2f;
 
@@ -353,6 +353,8 @@ public class VRModeManager : MonoBehaviour
                 brief.Canvas.sortingOrder = 50;
                 if (panel.GetComponent<TrackedDeviceGraphicRaycaster>() == null)
                     panel.gameObject.AddComponent<TrackedDeviceGraphicRaycaster>();
+                // the panel hangs front-left: put the brief on its right side, nearest the view
+                brief.SetPlacement(new Vector2(1f, 1f), new Vector2(-20f, -122f));
             }
         }
 
