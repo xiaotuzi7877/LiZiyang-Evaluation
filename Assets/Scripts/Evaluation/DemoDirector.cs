@@ -22,7 +22,7 @@ public class DemoDirector : MonoBehaviour
     struct Step
     {
         public string title, hint;
-        public int level;
+        public int level, showStorey;
         public Action<HouseKit, GridSystem> build, fix;
     }
 
@@ -78,13 +78,14 @@ public class DemoDirector : MonoBehaviour
             "Toilet and bathtub removed: the bathroom is no longer a bathroom.",
             (k, g) => RemoveItems(g, "Toilet", "Bathtub"));
         Add("Problem 5 / Can't get upstairs", 4,
-            "A wall at the top of the stairs: the upstairs rooms are unreachable.",
+            "Upper floor shown: a wall at the top of the stairs (arrows: switch floors). Upstairs is unreachable.",
             (k, g) => { k.Clear(); k.ReferenceTwoStorey(); k.Solid(7, 3, 1, 1); });
+        { var p5 = steps[steps.Count - 1]; p5.showStorey = 1; steps[steps.Count - 1] = p5; } // the blocking wall is upstairs
         Add("Problem 6 / Stairs for a client who can't climb", 1,
-            "This client wants everything on one level: the staircase breaks a must-have.",
+            "A staircase (to nowhere) in the living room: this client wants everything on one level.",
             (k, g) => g.PlaceStair(2, 3, 0, 0));
         Add("Problem 7 / Bedrooms without windows", 2,
-            "Bedroom windows bricked up: brightness 0 (Inspect). A wish, not a must-have: accepted, but a lower score.",
+            "The 2 back-left rooms are the bedrooms: no windows (the ones you see are other rooms'). A wish: still accepted.",
             (k, g) => { k.Solid(3, 8, 0); k.Solid(6, 8, 0); });
         Add("Problem 8 / Over budget", 1,
             "An annex pushed the cost over the budget: see the red budget line.",
@@ -139,6 +140,7 @@ public class DemoDirector : MonoBehaviour
         kit.Reference(s.level);
         s.build?.Invoke(kit, grid);
         AfterChange();
+        if (s.showStorey > 0) bm.StepLevel(s.showStorey);
         Call("ShowBrief", true);
         titleText.text = $"<color=#E8B86A>DEMO {index + 1}/{steps.Count}</color>   {s.title}";
         hintText.text = s.hint;

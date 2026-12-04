@@ -197,6 +197,11 @@ public class VRModeManager : MonoBehaviour
         while (!Simulated && Time.unscaledTime < giveUp && xrCam.transform.localPosition.sqrMagnitude < 0.04f)
             yield return null;
         yield return new WaitForSecondsRealtime(0.4f); // let the pose settle
+        if (tabletop && DemoDirector.Running)
+        {
+            var v = Views[view]; // demo: start in the first fixed view, not the build scale
+            scale = v.scale; eyeAbove = v.eye; viewDist = v.dist;
+        }
         if (tabletop) Recenter(true);
         PlacePanel(true);
     }
@@ -239,13 +244,17 @@ public class VRModeManager : MonoBehaviour
     //      (model scale, eyes above the storey floor and horizontal distance, in player metres)
     static readonly (string name, float scale, float eye, float dist)[] Views =
     {
-        ("Table view", 12f, 0.60f, 0.75f),
-        ("Top-down view", 13f, 1.10f, 0.55f), // about 60° down: the floor plan, a slight glance down
-        ("Close-up view", 5f, 1.35f, 1.35f), // about 45° down: into the rooms, the client large
+        // the house centre stays 35–50° below the horizon: looking much further down at the
+        // floor can lose headset tracking
+        ("Table view", 12f, 0.55f, 0.75f),    // ~36° down
+        ("Top-down view", 10f, 0.85f, 0.72f), // ~50° down, smaller: the whole floor plan
+        ("Close-up view", 5f, 1.25f, 1.55f),  // ~39° down: into the rooms, the client large
     };
     int view;
     float eyeAbove = EyeAboveTable, viewDist = -1f;
     bool viewLatched;
+    Vector3? lastHeadLocal;
+    float relayoutAt;
 
     public string ViewName => Views[view].name;
 
@@ -291,7 +300,7 @@ public class VRModeManager : MonoBehaviour
         // reports (floor or device tracking origin, sitting or standing)
         float eyeAboveRig = xrCam.transform.position.y - rig.position.y;
         float floorY = pivot.y + eyeAbove * scale - eyeAboveRig;
-        if (eyeAboveRig < 0.3f * scale) floorY = pivot.y - tableHeight * scale; // not tracked yet
+        if (eyeAboveRig < 0.3f * scale && !DemoDirector.Running) floorY = pivot.y - tableHeight * scale; // not tracked yet (the demo lays out again once it is)
         PlaceHead(pivot - fwd * ((viewDist >= 0f ? viewDist : viewDistance) * scale), floorY);
         PlacePanel(true);
     }
@@ -323,7 +332,7 @@ public class VRModeManager : MonoBehaviour
     /// <paramref name="snap"/>: jump there; otherwise glide (used when it is left behind).</summary>
     void PlacePanel(bool snap)
     {
-        if (panelRt == null) return;
+        if (panelRt == null || handPanel) return;
         HeadInRig(out float yaw, out Vector3 head);
         if (DemoDirector.Running) yaw = -rig.eulerAngles.y; // demo: fixed along the plot's axes, not the head
         var pos = PanelSpot(yaw, head);
@@ -333,9 +342,58 @@ public class VRModeManager : MonoBehaviour
         panelRt.localRotation = Quaternion.Slerp(panelRt.localRotation, rot, k);
     }
 
+    // ---- recording demo: the panel is a book held in the left hand
+    Transform leftHand;
+    GameObject leftInteractor;
+    bool handPanel;
+    const float HandPanelWidth = 0.55f; // player metres
+
+    void HoldPanelInLeftHand()
+    {
+        if (leftHand == null)
+        {
+            leftHand = FindChildRecursive(rig, "Left Controller");
+            foreach (var nf in origin.GetComponentsInChildren<NearFarInteractor>(true))
+                if (nf.handedness == InteractorHandedness.Left) leftInteractor = nf.gameObject;
+        }
+        // the left ray would poke the book it holds: the right hand is the only pointer
+        if (leftInteractor != null && leftInteractor.activeSelf) leftInteractor.SetActive(false);
+
+        bool tracked = leftHand != null && leftHand.gameObject.activeInHierarchy && leftHand.localPosition.sqrMagnitude > 0.0001f;
+        if (!tracked)
+        {
+            if (handPanel) { handPanel = false; panelRt.localScale = Vector3.one * (uiWidth / 1600f); PlacePanel(true); }
+            return; // no left hand (simulated headset): the panel stays where it was laid out
+        }
+        float unit = HandPanelWidth / 1600f;
+        // rig space throughout (the rig is scaled; the panel lives in it)
+        Vector3 hand = rig.InverseTransformPoint(leftHand.position);
+        Vector3 head = rig.InverseTransformPoint(xrCam.transform.position);
+        Vector3 toHead = head - hand; toHead.y = 0f;
+        if (toHead.sqrMagnitude < 1e-6f) toHead = Vector3.back;
+        // the book floats a little above the hand, tilted to face the eyes
+        Vector3 centre = hand + Vector3.up * 0.16f + toHead.normalized * 0.02f;
+        var rot = Quaternion.LookRotation(centre - head, Vector3.up);
+        // the brief and the demo bar fill the right half of the canvas: put them over the hand
+        Vector3 pos = centre - rot * Vector3.right * (400f * unit) - rot * Vector3.up * (20f * unit);
+        if (!handPanel)
+        {
+            handPanel = true;
+            panelRt.localScale = Vector3.one * unit;
+            panelRt.localPosition = pos; panelRt.localRotation = rot;
+            return;
+        }
+        // calm, not twitchy: ignore tremor, then ease toward the hand
+        float dt = Time.unscaledDeltaTime;
+        if ((panelRt.localPosition - pos).sqrMagnitude > 0.008f * 0.008f)
+            panelRt.localPosition = Vector3.Lerp(panelRt.localPosition, pos, 1f - Mathf.Exp(-7f * dt));
+        panelRt.localRotation = Quaternion.Slerp(panelRt.localRotation, rot, 1f - Mathf.Exp(-5f * dt));
+    }
+
     void LateUpdate()
     {
-        if (panelRt == null || DemoDirector.Running) return; // demo: the panel stays put
+        if (panelRt == null) return;
+        if (DemoDirector.Running) { HoldPanelInLeftHand(); return; }
         // tag-along: when the player has turned well away from the panel, it slides back into view
         HeadInRig(out float yaw, out Vector3 head);
         var toPanel = panelRt.localPosition - head; toPanel.y = 0f;
@@ -396,7 +454,14 @@ public class VRModeManager : MonoBehaviour
             // grip skips the tour, either stick left/right switches the view, stick click recenters.
             if (!tabletop) return;
             SyncPivotToLevel();
-            if (rightStickClick.WasPressedThisFrame() || catalogToggle.WasPressedThisFrame()) Recenter(true); // face the house again
+            // the headset lost and re-found tracking (it re-scans the room): the head pose jumps
+            // and the house ends up at the player's feet or behind them. Lay it out again.
+            var headNow = xrCam.transform.localPosition;
+            if (lastHeadLocal.HasValue && (headNow - lastHeadLocal.Value).sqrMagnitude > 0.4f * 0.4f)
+                relayoutAt = Time.unscaledTime + 0.5f;
+            lastHeadLocal = headNow;
+            if (relayoutAt > 0f && Time.unscaledTime >= relayoutAt) { relayoutAt = 0f; Recenter(true); }
+            if (btnB.WasPressedThisFrame()) Recenter(true); // face the house again (a stick click moved the player by surprise)
             float sx = rightStick.ReadValue<Vector2>().x;
             float lx = leftStick.ReadValue<Vector2>().x;
             float flick = Mathf.Abs(sx) > Mathf.Abs(lx) ? sx : lx;
